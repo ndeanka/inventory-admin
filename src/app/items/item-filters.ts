@@ -1,5 +1,3 @@
-import { InventoryItem } from './item.model';
-
 export type StockFilter = 'all' | 'in' | 'low' | 'out';
 
 const STOCK_FILTERS: readonly StockFilter[] = ['all', 'in', 'low', 'out'];

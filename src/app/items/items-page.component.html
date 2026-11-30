@@ -105,7 +105,7 @@
             </tbody>
           </table>
         }
-      } @else if (store.filteredAndSortedItems().length === 0) {
+      } @else if (store.totalCount() === 0) {
         <p class="muted">
           @if (store.hasActiveFilters()) {
             No items match the current search or filters.
@@ -116,7 +116,7 @@
       } @else {
         @if (compact()) {
           <ul class="item-cards">
-            @for (item of store.pagedItems(); track item.id) {
+            @for (item of store.items(); track item.id) {
               <li>
                 <app-item-card
                   [item]="item"
@@ -171,7 +171,7 @@
               </tr>
             </thead>
             <tbody>
-              @for (item of store.pagedItems(); track item.id) {
+              @for (item of store.items(); track item.id) {
                 <tr>
                   @if (editingId() === item.id) {
                     <td><input [formControl]="editForm.controls.sku" aria-label="SKU" /></td>

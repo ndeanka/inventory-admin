@@ -1,16 +1,17 @@
 import { computed, inject, Injectable, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { EMPTY, Observable, Subject } from 'rxjs';
-import { catchError, debounceTime, tap } from 'rxjs/operators';
+import { catchError, debounceTime, switchMap, tap } from 'rxjs/operators';
 import { NotificationService } from '../core/services/notification.service';
 import { apiErrorMessage } from './api-error';
 import { CatalogQuery, CatalogSortColumn, SortDirection } from './catalog-query';
-import { filterItems, sortItems, StockFilter } from './item-filters';
+import { StockFilter } from './item-filters';
 import { ItemApiService } from './item-api.service';
 import { CreateInventoryItem, InventoryItem, UpdateInventoryItem } from './item.model';
 
 interface ItemsState {
   items: InventoryItem[];
+  total: number;
   loading: boolean;
   saving: boolean;
   error: string | null;
@@ -18,8 +19,8 @@ interface ItemsState {
   stockFilter: StockFilter;
   minPrice: number | null;
   maxPrice: number | null;
-  sortColumn: keyof InventoryItem | null;
-  sortDirection: 'asc' | 'desc';
+  sortColumn: CatalogSortColumn | null;
+  sortDirection: SortDirection;
   page: number;
   pageSize: number;
 }
@@ -31,6 +32,7 @@ export class ItemsStore {
 
   private readonly state = signal<ItemsState>({
     items: [],
+    total: 0,
     loading: false,
     saving: false,
     error: null,
@@ -45,8 +47,11 @@ export class ItemsStore {
   });
 
   private readonly searchSubject = new Subject<string>();
+  private readonly reloadSubject = new Subject<void>();
 
+  /** Rows on the current page, already filtered and sorted by the API. */
   readonly items = computed(() => this.state().items);
+  readonly totalCount = computed(() => this.state().total);
   readonly loading = computed(() => this.state().loading);
   readonly saving = computed(() => this.state().saving);
   readonly error = computed(() => this.state().error);
@@ -58,6 +63,8 @@ export class ItemsStore {
   readonly sortDirection = computed(() => this.state().sortDirection);
   readonly pageSize = computed(() => this.state().pageSize);
   readonly page = computed(() => this.state().page);
+  readonly currentPage = this.page;
+  readonly totalPages = computed(() => Math.max(1, Math.ceil(this.totalCount() / this.pageSize())));
   readonly catalogQuery = computed<CatalogQuery>(() => ({
     searchQuery: this.searchQuery(),
     stockFilter: this.stockFilter(),
@@ -77,28 +84,34 @@ export class ItemsStore {
       this.maxPrice() !== null
   );
 
-  readonly filteredAndSortedItems = computed(() => {
-    const filtered = filterItems(this.items(), {
-      query: this.searchQuery(),
-      stock: this.stockFilter(),
-      minPrice: this.minPrice(),
-      maxPrice: this.maxPrice(),
-    });
-    return sortItems(filtered, this.sortColumn(), this.sortDirection());
-  });
-
-  readonly totalCount = computed(() => this.filteredAndSortedItems().length);
-  readonly totalPages = computed(() => Math.max(1, Math.ceil(this.totalCount() / this.pageSize())));
-  readonly currentPage = computed(() => Math.min(this.state().page, this.totalPages()));
-  readonly pagedItems = computed(() => {
-    const start = (this.currentPage() - 1) * this.pageSize();
-    return this.filteredAndSortedItems().slice(start, start + this.pageSize());
-  });
-
   constructor() {
     this.searchSubject.pipe(debounceTime(300), takeUntilDestroyed()).subscribe((query) => {
       this.updateState({ searchQuery: query, page: 1 });
+      this.loadItems();
     });
+
+    this.reloadSubject
+      .pipe(
+        switchMap(() =>
+          this.api.list(this.catalogQuery()).pipe(
+            catchError(() => {
+              const message = 'Could not reach inventory-api. Is it running on :8080?';
+              this.updateState({ error: message, loading: false });
+              this.notifications.error(message);
+              return EMPTY;
+            })
+          )
+        ),
+        takeUntilDestroyed()
+      )
+      .subscribe((result) => {
+        this.updateState({
+          items: result.items,
+          total: result.total,
+          page: result.page,
+          loading: false,
+        });
+      });
   }
 
   private updateState(partial: Partial<ItemsState>): void {
@@ -124,19 +137,23 @@ export class ItemsStore {
 
   setStockFilter(stock: StockFilter): void {
     this.updateState({ stockFilter: stock, page: 1 });
+    this.loadItems();
   }
 
   setMinPrice(raw: string): void {
     this.updateState({ minPrice: parsePriceBound(raw), page: 1 });
+    this.loadItems();
   }
 
   setMaxPrice(raw: string): void {
     this.updateState({ maxPrice: parsePriceBound(raw), page: 1 });
+    this.loadItems();
   }
 
   setPage(page: number): void {
     const next = Math.min(Math.max(1, Math.trunc(page)), this.totalPages());
     this.updateState({ page: next });
+    this.loadItems();
   }
 
   setPageSize(pageSize: number): void {
@@ -144,49 +161,34 @@ export class ItemsStore {
       return;
     }
     this.updateState({ pageSize: Math.trunc(pageSize), page: 1 });
+    this.loadItems();
   }
 
   setSort(column: CatalogSortColumn | null, direction: SortDirection = 'asc'): void {
     this.updateState({ sortColumn: column, sortDirection: direction });
+    this.loadItems();
   }
 
-  toggleSort(column: keyof InventoryItem): void {
-    const currentColumn = this.sortColumn();
-    if (currentColumn === column) {
-      this.updateState({
-        sortDirection: this.sortDirection() === 'asc' ? 'desc' : 'asc',
-      });
+  toggleSort(column: CatalogSortColumn): void {
+    if (this.sortColumn() === column) {
+      this.setSort(column, this.sortDirection() === 'asc' ? 'desc' : 'asc');
     } else {
-      this.updateState({ sortColumn: column, sortDirection: 'asc' });
+      this.setSort(column, 'asc');
     }
   }
 
   loadItems(): void {
     this.updateState({ loading: true, error: null });
-    this.api.list().subscribe({
-      next: (items) => {
-        this.updateState({ items, loading: false });
-        this.clampPage();
-      },
-      error: () => {
-        const message = 'Could not reach inventory-api. Is it running on :8080?';
-        this.updateState({ error: message, loading: false });
-        this.notifications.error(message);
-      },
-    });
+    this.reloadSubject.next();
   }
 
   createItem(payload: CreateInventoryItem): Observable<InventoryItem> {
     this.updateState({ saving: true, error: null });
     return this.api.create(payload).pipe(
       tap((created) => {
-        this.state.update((state) => ({
-          ...state,
-          items: [created, ...state.items],
-          saving: false,
-          page: 1,
-        }));
+        this.updateState({ saving: false, page: 1 });
         this.notifications.success(`Created ${created.sku}`);
+        this.loadItems();
       }),
       catchError((err: { error?: { message?: string; details?: string[] }; status?: number }) => {
         const message = apiErrorMessage(err, `Create failed (${err.status ?? 'network'})`);
@@ -201,12 +203,9 @@ export class ItemsStore {
     this.updateState({ saving: true, error: null });
     return this.api.update(id, payload).pipe(
       tap((updated) => {
-        this.state.update((state) => ({
-          ...state,
-          items: state.items.map((item) => (item.id === updated.id ? updated : item)),
-          saving: false,
-        }));
+        this.updateState({ saving: false });
         this.notifications.success(`Updated ${updated.sku}`);
+        this.loadItems();
       }),
       catchError((err: { error?: { message?: string; details?: string[] }; status?: number }) => {
         const message = apiErrorMessage(err, 'Update failed');
@@ -220,12 +219,8 @@ export class ItemsStore {
   deleteItem(id: string): Observable<void> {
     return this.api.delete(id).pipe(
       tap(() => {
-        this.state.update((state) => ({
-          ...state,
-          items: state.items.filter((item) => item.id !== id),
-        }));
-        this.clampPage();
         this.notifications.success('Item deleted');
+        this.loadItems();
       }),
       catchError(() => {
         const message = 'Delete failed';
@@ -238,13 +233,6 @@ export class ItemsStore {
 
   clearError(): void {
     this.updateState({ error: null });
-  }
-
-  private clampPage(): void {
-    const page = Math.min(Math.max(1, this.state().page), this.totalPages());
-    if (page !== this.state().page) {
-      this.updateState({ page });
-    }
   }
 }
 

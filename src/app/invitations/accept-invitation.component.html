@@ -1,0 +1,9 @@
+<main class="centered">
+  <h1>Join your pharmacy</h1>
+  @if (token()) {
+    <p>Accept the invitation to start working in the pharmacy's inventory.</p>
+    <button type="button" [disabled]="!canAccept()" (click)="accept()">Accept invitation</button>
+  } @else {
+    <p>This link is incomplete. Open the link from your invitation email.</p>
+  }
+</main>

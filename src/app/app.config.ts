@@ -1,13 +1,26 @@
 import { ApplicationConfig, provideZoneChangeDetection } from '@angular/core';
 import { provideHttpClient, withInterceptors } from '@angular/common/http';
 import { provideRouter } from '@angular/router';
+import { authHttpInterceptorFn, provideAuth0 } from '@auth0/auth0-angular';
+import { environment } from '../environments/environment';
 import { routes } from './app.routes';
-import { basicAuthInterceptor } from './core/interceptors/basic-auth.interceptor';
+import { organizationHeaderInterceptor } from './organizations/organization-header.interceptor';
 
 export const appConfig: ApplicationConfig = {
   providers: [
     provideZoneChangeDetection({ eventCoalescing: true }),
     provideRouter(routes),
-    provideHttpClient(withInterceptors([basicAuthInterceptor])),
+    provideAuth0({
+      domain: environment.auth0.domain,
+      clientId: environment.auth0.clientId,
+      authorizationParams: {
+        audience: environment.auth0.audience,
+        redirect_uri: window.location.origin,
+      },
+      httpInterceptor: {
+        allowedList: [`${environment.inventoryApiBaseUrl}/api/*`],
+      },
+    }),
+    provideHttpClient(withInterceptors([authHttpInterceptorFn, organizationHeaderInterceptor])),
   ],
 };

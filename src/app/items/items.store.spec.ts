@@ -1,8 +1,12 @@
 import { provideHttpClient } from '@angular/common/http';
-import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import {
+  HttpTestingController,
+  provideHttpClientTesting,
+  TestRequest,
+} from '@angular/common/http/testing';
 import { TestBed, fakeAsync, tick } from '@angular/core/testing';
 import { NotificationService } from '../core/services/notification.service';
-import { InventoryItem } from './item.model';
+import { InventoryItem, ItemPage } from './item.model';
 import { ItemsStore } from './items.store';
 
 const base = 'http://localhost:8080/api/v1/items';
@@ -14,10 +18,15 @@ function item(overrides: Partial<InventoryItem> = {}): InventoryItem {
     name: 'Widget',
     quantityOnHand: 4,
     unitPrice: 12.5,
+    version: 0,
     createdAt: '2026-01-01T00:00:00Z',
     updatedAt: '2026-01-01T00:00:00Z',
     ...overrides,
   };
+}
+
+function page(items: InventoryItem[], overrides: Partial<ItemPage> = {}): ItemPage {
+  return { items, page: 1, size: 10, total: items.length, ...overrides };
 }
 
 describe('ItemsStore', () => {
@@ -39,32 +48,79 @@ describe('ItemsStore', () => {
     http.verify();
   });
 
-  it('loads items and clears the loading flag', () => {
+  function expectList(): TestRequest {
+    return http.expectOne((request) => request.method === 'GET' && request.url === base);
+  }
+
+  function loadWith(result: ItemPage): void {
+    store.loadItems();
+    expectList().flush(result);
+  }
+
+  it('loads a page and clears the loading flag', () => {
     store.loadItems();
     expect(store.loading()).toBe(true);
 
-    const request = http.expectOne(base);
-    expect(request.request.method).toBe('GET');
-    request.flush([item()]);
+    const request = expectList();
+    expect(request.request.params.keys()).toEqual([]);
+    request.flush(page([item()], { total: 31 }));
 
     expect(store.loading()).toBe(false);
     expect(store.items()).toEqual([item()]);
+    expect(store.totalCount()).toBe(31);
+    expect(store.totalPages()).toBe(4);
     expect(store.error()).toBeNull();
   });
 
   it('records a load failure and notifies the user', () => {
     store.loadItems();
-    http.expectOne(base).flush('down', { status: 0, statusText: 'Unknown Error' });
+    expectList().flush('down', { status: 0, statusText: 'Unknown Error' });
 
     expect(store.loading()).toBe(false);
     expect(store.error()).toContain('inventory-api');
     expect(notifications.notifications()[0]?.type).toBe('error');
   });
 
-  it('prepends a created item and notifies on success', () => {
+  it('sends the catalog query to the API', () => {
+    store.applyQueryState({
+      searchQuery: 'bolt',
+      stockFilter: 'low',
+      minPrice: 1,
+      maxPrice: 9.5,
+      sortColumn: 'unitPrice',
+      sortDirection: 'desc',
+      page: 2,
+      pageSize: 5,
+    });
+    store.loadItems();
+
+    const params = expectList().request.params;
+    expect(params.get('q')).toBe('bolt');
+    expect(params.get('stock')).toBe('low');
+    expect(params.get('min')).toBe('1');
+    expect(params.get('max')).toBe('9.5');
+    expect(params.get('sort')).toBe('unitPrice');
+    expect(params.get('dir')).toBe('desc');
+    expect(params.get('page')).toBe('2');
+    expect(params.get('size')).toBe('5');
+  });
+
+  it('takes the page number the API settled on', () => {
+    store.applyQueryState({ ...store.catalogQuery(), page: 9 });
+    store.loadItems();
+    expectList().flush(page([item()], { page: 2, total: 12 }));
+
+    expect(store.currentPage()).toBe(2);
+    expect(store.totalPages()).toBe(2);
+  });
+
+  it('reloads from the first page after a create and notifies on success', () => {
+    loadWith(page([item({ id: '1', sku: 'OLD' })], { page: 1, total: 11 }));
+    store.setPage(2);
+    expectList().flush(page([item({ id: '9', sku: 'LAST' })], { page: 2, total: 11 }));
+
     const payload = { sku: 'NEW', name: 'New item', quantityOnHand: 1, unitPrice: 3 };
     let emitted = false;
-
     store.createItem(payload).subscribe(() => {
       emitted = true;
     });
@@ -75,9 +131,14 @@ describe('ItemsStore', () => {
     request.flush(item({ id: '2', ...payload }));
 
     expect(emitted).toBe(true);
-    expect(store.items()[0]?.sku).toBe('NEW');
     expect(store.saving()).toBe(false);
+    expect(store.currentPage()).toBe(1);
     expect(notifications.notifications()[0]?.message).toBe('Created NEW');
+
+    const reload = expectList();
+    expect(reload.request.params.has('page')).toBe(false);
+    reload.flush(page([item({ id: '2', ...payload })], { total: 12 }));
+    expect(store.items()[0]?.sku).toBe('NEW');
   });
 
   it('keeps the form path quiet when create fails', () => {
@@ -113,119 +174,114 @@ describe('ItemsStore', () => {
     );
   });
 
-  it('replaces an item on update', () => {
-    store.loadItems();
-    http.expectOne(base).flush([item()]);
+  it('reloads the current page after an update', () => {
+    loadWith(page([item()]));
 
-    const payload = { sku: 'SKU-1', name: 'Renamed', quantityOnHand: 8, unitPrice: 12.5 };
+    const payload = {
+      sku: 'SKU-1',
+      name: 'Renamed',
+      quantityOnHand: 8,
+      unitPrice: 12.5,
+      version: 0,
+    };
     store.updateItem('1', payload).subscribe();
     const request = http.expectOne(`${base}/1`);
-    expect(request.request.method).toBe('PUT');
+    expect(request.request.method).toBe('PATCH');
     expect(request.request.body).toEqual(payload);
     request.flush(item({ name: 'Renamed', quantityOnHand: 8 }));
 
+    expectList().flush(page([item({ name: 'Renamed', quantityOnHand: 8 })]));
     expect(store.items()[0]?.name).toBe('Renamed');
     expect(store.items()[0]?.quantityOnHand).toBe(8);
   });
 
-  it('removes an item on delete', () => {
-    store.loadItems();
-    http.expectOne(base).flush([item(), item({ id: '2', sku: 'SKU-2' })]);
+  it('reloads after a delete', () => {
+    loadWith(page([item(), item({ id: '2', sku: 'SKU-2' })]));
 
     store.deleteItem('1').subscribe();
     const request = http.expectOne(`${base}/1`);
     expect(request.request.method).toBe('DELETE');
     request.flush(null);
 
+    expectList().flush(page([item({ id: '2', sku: 'SKU-2' })]));
     expect(store.items().map((row) => row.id)).toEqual(['2']);
     expect(notifications.notifications().at(-1)?.message).toBe('Item deleted');
   });
 
-  it('filters by sku or name and sorts the visible rows', fakeAsync(() => {
-    store.loadItems();
-    http
-      .expectOne(base)
-      .flush([
-        item({ id: '1', sku: 'B', name: 'Bolt', unitPrice: 2 }),
-        item({ id: '2', sku: 'A', name: 'Anchor', unitPrice: 9 }),
-      ]);
+  it('asks the API to sort and flips the direction on the same column', () => {
+    loadWith(page([]));
+
+    store.toggleSort('unitPrice');
+    let params = expectList().request.params;
+    expect(params.get('sort')).toBe('unitPrice');
+    expect(params.has('dir')).toBe(false);
+
+    store.toggleSort('unitPrice');
+    params = expectList().request.params;
+    expect(params.get('dir')).toBe('desc');
+    expect(store.sortDirection()).toBe('desc');
+
+    store.setSort('sku', 'asc');
+    params = expectList().request.params;
+    expect(params.get('sort')).toBe('sku');
+
+    store.setSort(null);
+    params = expectList().request.params;
+    expect(params.has('sort')).toBe(false);
+    expect(store.sortColumn()).toBeNull();
+  });
+
+  it('searches after the debounce and returns to the first page', fakeAsync(() => {
+    loadWith(page([], { total: 30 }));
+    store.setPage(3);
+    expectList().flush(page([], { page: 3, total: 30 }));
 
     store.setSearchQuery('anc');
     tick(299);
-    expect(store.filteredAndSortedItems().length).toBe(2);
+    http.expectNone((request) => request.url === base);
     tick(1);
-    expect(store.filteredAndSortedItems().map((row) => row.sku)).toEqual(['A']);
 
-    store.setSearchQuery('');
-    tick(300);
-    store.toggleSort('unitPrice');
-    expect(store.filteredAndSortedItems().map((row) => row.sku)).toEqual(['B', 'A']);
-    store.toggleSort('unitPrice');
-    expect(store.sortDirection()).toBe('desc');
-    expect(store.filteredAndSortedItems().map((row) => row.sku)).toEqual(['A', 'B']);
-
-    store.setSort('sku', 'asc');
-    expect(store.filteredAndSortedItems().map((row) => row.sku)).toEqual(['A', 'B']);
-    store.setSort(null);
-    expect(store.sortColumn()).toBeNull();
-    expect(store.filteredAndSortedItems().map((row) => row.sku)).toEqual(['B', 'A']);
+    const params = expectList().request.params;
+    expect(params.get('q')).toBe('anc');
+    expect(params.has('page')).toBe(false);
+    expect(store.currentPage()).toBe(1);
   }));
 
-  it('pages the filtered catalog and returns to the first page after a search', fakeAsync(() => {
-    store.loadItems();
-    http
-      .expectOne(base)
-      .flush([
-        item({ id: '1', sku: 'A', name: 'Anchor' }),
-        item({ id: '2', sku: 'B', name: 'Bolt' }),
-        item({ id: '3', sku: 'C', name: 'Cable' }),
-      ]);
-
-    store.setPageSize(1);
-    store.setPage(2);
-    expect(store.pagedItems().map((row) => row.sku)).toEqual(['B']);
-    expect(store.totalPages()).toBe(3);
+  it('requests another page and keeps it inside the page count', () => {
+    loadWith(page([item()], { total: 30 }));
 
     store.setPage(99);
+    const request = expectList();
+    expect(request.request.params.get('page')).toBe('3');
+    request.flush(page([item()], { page: 3, total: 30 }));
     expect(store.currentPage()).toBe(3);
-
-    store.setSearchQuery('cable');
-    tick(300);
-    expect(store.currentPage()).toBe(1);
-    expect(store.pagedItems().map((row) => row.sku)).toEqual(['C']);
-  }));
-
-  it('shows a newly created item on the first page', () => {
-    store.loadItems();
-    http.expectOne(base).flush([item({ id: '1', sku: 'OLD' })]);
-    store.setPageSize(1);
-    store.setPage(1);
-
-    const payload = { sku: 'NEW', name: 'New item', quantityOnHand: 1, unitPrice: 3 };
-    store.createItem(payload).subscribe();
-    http.expectOne(base).flush(item({ id: '2', ...payload }));
-
-    expect(store.currentPage()).toBe(1);
-    expect(store.pagedItems()[0]?.sku).toBe('NEW');
   });
 
   it('filters by stock and price and returns to page one', () => {
-    store.loadItems();
-    http
-      .expectOne(base)
-      .flush([
-        item({ id: '1', sku: 'OUT', quantityOnHand: 0, unitPrice: 1 }),
-        item({ id: '2', sku: 'LOW', quantityOnHand: 2, unitPrice: 8 }),
-        item({ id: '3', sku: 'HIGH', quantityOnHand: 20, unitPrice: 8 }),
-      ]);
-
-    store.setPageSize(1);
+    loadWith(page([item()], { total: 30 }));
     store.setPage(2);
-    store.setStockFilter('low');
-    store.setMinPrice('5');
+    expectList().flush(page([item()], { page: 2, total: 30 }));
 
+    store.setStockFilter('low');
+    expectList().flush(page([item()], { total: 4 }));
+    store.setMinPrice('5');
+    const params = expectList().request.params;
+
+    expect(params.get('stock')).toBe('low');
+    expect(params.get('min')).toBe('5');
+    expect(params.has('page')).toBe(false);
     expect(store.currentPage()).toBe(1);
-    expect(store.filteredAndSortedItems().map((row) => row.sku)).toEqual(['LOW']);
     expect(store.hasActiveFilters()).toBe(true);
+  });
+
+  it('ignores a stale response when a newer query is already in flight', () => {
+    store.loadItems();
+    store.setStockFilter('out');
+    const [stale, fresh] = http.match((request) => request.url === base);
+
+    expect(stale?.cancelled).toBe(true);
+    expect(fresh?.request.params.get('stock')).toBe('out');
+    fresh?.flush(page([item({ sku: 'OUT' })]));
+    expect(store.items()[0]?.sku).toBe('OUT');
   });
 });

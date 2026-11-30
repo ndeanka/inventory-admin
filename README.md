@@ -29,3 +29,13 @@ Set API base in `src/environments/environment.ts` if needed.
 ## Author
 
 [William Mlula](https://github.com/ndeanka)
+
+## Sign-in setup
+
+Sign-in uses Auth0 (PKCE). Set these in `src/environments/environment.ts` and `environment.prod.ts`:
+
+- `auth0.domain`: your tenant, for example `your-tenant.us.auth0.com`.
+- `auth0.clientId`: a Single Page Application in Auth0. Allow `http://localhost:4200` for callbacks, logout and web origins.
+- `auth0.audience`: must equal the API's `APP_SECURITY_JWT_AUDIENCE`.
+
+Users without an organization see the no-organization page. Invitation links open `/accept-invitation?token=…`.
