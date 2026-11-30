@@ -1,0 +1,38 @@
+.top-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem 1.5rem;
+  padding: 0.75rem 1rem;
+  border-bottom: 1px solid #d9d2c5;
+  background: #fbf8f2;
+}
+
+.brand {
+  font-weight: 600;
+  color: #1f2a2e;
+  text-decoration: none;
+}
+
+.top-bar__nav {
+  display: flex;
+  gap: 1rem;
+
+  a {
+    color: #44555c;
+    text-decoration: none;
+    padding: 0.25rem 0;
+
+    &.active {
+      color: #1f2a2e;
+      border-bottom: 2px solid #1f2a2e;
+    }
+  }
+}
+
+.top-bar__actions {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}

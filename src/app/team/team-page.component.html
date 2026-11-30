@@ -1,0 +1,90 @@
+<main class="page">
+  <header class="page__bar">
+    <div>
+      <p class="eyebrow">{{ organizationName() }}</p>
+      <h1>Team</h1>
+      <p class="lede">Who can see and change this organization's stock.</p>
+    </div>
+  </header>
+
+  <div class="layout">
+    <section class="panel">
+      <h2>Invite someone</h2>
+      <form class="invite-form" [formGroup]="form" (ngSubmit)="invite()">
+        <label>
+          Email
+          <input type="email" formControlName="email" autocomplete="off" />
+        </label>
+        <label>
+          Role
+          <select formControlName="role">
+            @for (role of roleOptions(); track role) {
+              <option [value]="role">{{ role }}</option>
+            }
+          </select>
+        </label>
+        <button type="submit" [disabled]="form.invalid">Send invitation</button>
+      </form>
+    </section>
+
+    <div>
+      <section class="panel">
+        <h2>Members</h2>
+        @if (store.loading()) {
+          <p class="muted">Loading…</p>
+        } @else {
+          <table class="team-table">
+            <thead>
+              <tr>
+                <th scope="col">Email</th>
+                <th scope="col">Role</th>
+                <th scope="col">Status</th>
+                <th scope="col">Joined</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (member of store.members(); track member.userId) {
+                <tr>
+                  <td>{{ member.email ?? '—' }}</td>
+                  <td>{{ member.role }}</td>
+                  <td>{{ member.status }}</td>
+                  <td>{{ member.joinedAt | date: 'mediumDate' }}</td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        }
+      </section>
+
+      <section class="panel">
+        <h2>Pending invitations</h2>
+        @if (store.pendingInvitations().length === 0) {
+          <p class="muted">No pending invitations.</p>
+        } @else {
+          <table class="team-table">
+            <thead>
+              <tr>
+                <th scope="col">Email</th>
+                <th scope="col">Role</th>
+                <th scope="col">Expires</th>
+                <th scope="col"><span class="sr-only">Actions</span></th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (invitation of store.pendingInvitations(); track invitation.id) {
+                <tr>
+                  <td>{{ invitation.email }}</td>
+                  <td>{{ invitation.role }}</td>
+                  <td>{{ invitation.expiresAt | date: 'mediumDate' }}</td>
+                  <td>
+                    <button type="button" class="ghost" (click)="revoke(invitation)">Revoke</button>
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        }
+      </section>
+    </div>
+  </div>
+</main>

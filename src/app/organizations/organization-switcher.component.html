@@ -1,0 +1,16 @@
+@if (organizations.organizations(); as list) {
+  @if (list.length > 1) {
+    <select aria-label="Organization" (change)="switchTo($event)">
+      @for (organization of list; track organization.id) {
+        <option
+          [value]="organization.id"
+          [selected]="organization.id === organizations.selectedId()"
+        >
+          {{ organization.name }}
+        </option>
+      }
+    </select>
+  } @else {
+    <span class="organization-name">{{ organizations.selected()?.name }}</span>
+  }
+}

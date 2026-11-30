@@ -4,6 +4,7 @@ import { AcceptInvitationComponent } from './invitations/accept-invitation.compo
 import { ItemsPageComponent } from './items/items-page.component';
 import { NoOrganizationComponent } from './organizations/no-organization.component';
 import { organizationGuard } from './organizations/organization.guard';
+import { teamGuard } from './team/team.guard';
 
 export const routes: Routes = [
   { path: 'accept-invitation', component: AcceptInvitationComponent, canActivate: [authGuardFn] },
@@ -12,6 +13,12 @@ export const routes: Routes = [
     path: '',
     component: ItemsPageComponent,
     canActivate: [authGuardFn, organizationGuard],
+  },
+  {
+    path: 'team',
+    loadComponent: () =>
+      import('./team/team-page.component').then((module) => module.TeamPageComponent),
+    canActivate: [authGuardFn, organizationGuard, teamGuard],
   },
   { path: '**', redirectTo: '' },
 ];

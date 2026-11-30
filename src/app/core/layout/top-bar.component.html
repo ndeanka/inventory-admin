@@ -1,0 +1,17 @@
+@if (organizations.selected()) {
+  <header class="top-bar">
+    <a class="brand" routerLink="/">Inventory</a>
+    <nav class="top-bar__nav" aria-label="Main">
+      <a routerLink="/" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: true }"
+        >Items</a
+      >
+      @if (canManageTeam()) {
+        <a routerLink="/team" routerLinkActive="active">Team</a>
+      }
+    </nav>
+    <div class="top-bar__actions">
+      <app-organization-switcher />
+      <button type="button" class="ghost" (click)="signOut()">Sign out</button>
+    </div>
+  </header>
+}
