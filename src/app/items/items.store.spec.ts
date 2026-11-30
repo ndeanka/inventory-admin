@@ -186,7 +186,7 @@ describe('ItemsStore', () => {
     };
     store.updateItem('1', payload).subscribe();
     const request = http.expectOne(`${base}/1`);
-    expect(request.request.method).toBe('PUT');
+    expect(request.request.method).toBe('PATCH');
     expect(request.request.body).toEqual(payload);
     request.flush(item({ name: 'Renamed', quantityOnHand: 8 }));
 

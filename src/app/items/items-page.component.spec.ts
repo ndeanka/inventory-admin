@@ -220,7 +220,7 @@ describe('ItemsPageComponent compact catalog', () => {
     fixture.componentInstance.saveEdit();
 
     const request = http.expectOne(`${base}/1`);
-    expect(request.request.method).toBe('PUT');
+    expect(request.request.method).toBe('PATCH');
     expect(request.request.body).toEqual(jasmine.objectContaining({ sku: 'SKU-1', version: 4 }));
     request.flush(null, { status: 409, statusText: 'Conflict' });
   });

@@ -24,7 +24,7 @@ export interface CreateInventoryItem {
   unitPrice: number;
 }
 
-/** PUT /api/v1/items/{id}. SKU is stored uppercase; a stale `version` is rejected with 409. */
+/** PATCH /api/v1/items/{id}. SKU is stored uppercase; a stale `version` is rejected with 409. */
 export interface UpdateInventoryItem {
   sku: string;
   name: string;

@@ -19,7 +19,7 @@ export class ItemApiService {
   }
 
   update(id: string, payload: UpdateInventoryItem): Observable<InventoryItem> {
-    return this.http.put<InventoryItem>(`${this.base}/${id}`, payload);
+    return this.http.patch<InventoryItem>(`${this.base}/${id}`, payload);
   }
 
   delete(id: string): Observable<void> {
