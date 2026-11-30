@@ -6,6 +6,7 @@ const SORT_COLUMNS = ['sku', 'name', 'quantityOnHand', 'unitPrice'] as const;
 const PAGE_SIZES = [5, 10, 25];
 
 export type CatalogSortColumn = (typeof SORT_COLUMNS)[number];
+export type SortDirection = 'asc' | 'desc';
 
 export interface CatalogQuery {
   searchQuery: string;
@@ -13,7 +14,7 @@ export interface CatalogQuery {
   minPrice: number | null;
   maxPrice: number | null;
   sortColumn: keyof InventoryItem | null;
-  sortDirection: 'asc' | 'desc';
+  sortDirection: SortDirection;
   page: number;
   pageSize: number;
 }
@@ -29,7 +30,7 @@ export function readCatalogQuery(params: ParamMap): CatalogQuery {
     stockFilter: stock === 'in' || stock === 'low' || stock === 'out' ? stock : 'all',
     minPrice: readPrice(params.get('min')),
     maxPrice: readPrice(params.get('max')),
-    sortColumn: isSortColumn(sort) ? sort : null,
+    sortColumn: asSortColumn(sort),
     sortDirection: params.get('dir') === 'desc' ? 'desc' : 'asc',
     page: Number.isInteger(page) && page >= 1 ? page : 1,
     pageSize: PAGE_SIZES.includes(pageSize) ? pageSize : 10,
@@ -76,6 +77,9 @@ function readPrice(raw: string | null): number | null {
   return value;
 }
 
-function isSortColumn(value: string | null): value is CatalogSortColumn {
-  return SORT_COLUMNS.some((column) => column === value);
+export function asSortColumn(value: string | null): CatalogSortColumn | null {
+  if (value === null) {
+    return null;
+  }
+  return SORT_COLUMNS.find((column) => column === value) ?? null;
 }

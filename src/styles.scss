@@ -17,3 +17,16 @@ body {
     linear-gradient(180deg, #fbf8f2 0%, #efe8dc 100%);
   color: #1f2a2e;
 }
+
+/* Matches CompactLayout: phones and narrow windows need 44px targets. */
+@media (max-width: 800px) {
+  button {
+    min-height: 44px;
+    min-width: 44px;
+  }
+
+  input,
+  select {
+    min-height: 44px;
+  }
+}
