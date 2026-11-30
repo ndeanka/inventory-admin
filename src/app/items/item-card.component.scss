@@ -1,0 +1,56 @@
+@use '../../styles/controls';
+
+:host {
+  display: block;
+}
+
+.item-card {
+  display: grid;
+  gap: 0.75rem;
+  padding: 0.9rem;
+  background: #fff;
+  border: 1px solid #ddd4c6;
+}
+
+.item-card__sku {
+  margin: 0;
+  font-size: 0.75rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #5c6b73;
+}
+
+h3 {
+  margin: 0;
+  font-size: 1.05rem;
+}
+
+.facts {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.75rem;
+  margin: 0;
+}
+
+.facts div {
+  display: grid;
+  gap: 0.15rem;
+}
+
+dt {
+  font-size: 0.75rem;
+  color: #667780;
+}
+
+dd {
+  margin: 0;
+}
+
+.item-card__actions {
+  display: flex;
+  gap: 0.5rem;
+
+  button {
+    flex: 1;
+  }
+}

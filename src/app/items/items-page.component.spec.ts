@@ -1,7 +1,9 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ActivatedRoute, convertToParamMap, ParamMap, Router } from '@angular/router';
+import { CompactLayout } from '../core/layout/compact-layout';
 import { InventoryItem } from './item.model';
 import { ItemsPageComponent } from './items-page.component';
 
@@ -27,6 +29,7 @@ describe('ItemsPageComponent', () => {
           provide: Router,
           useValue: { navigate: (): Promise<boolean> => Promise.resolve(true) },
         },
+        { provide: CompactLayout, useValue: { matches: signal(false) } },
       ],
     }).compileComponents();
 
@@ -50,6 +53,8 @@ describe('ItemsPageComponent', () => {
 
     expect(fixture.componentInstance.store.items()).toEqual([]);
     expect(fixture.nativeElement.textContent).toContain('No items yet');
+    expect(fixture.nativeElement.querySelector('.sort-choice')).toBeNull();
+    expect(fixture.nativeElement.querySelector('app-item-card')).toBeNull();
   });
 
   it('does not create an item when the form is empty', () => {
@@ -120,6 +125,74 @@ describe('ItemsPageComponent', () => {
 
     expect(fixture.nativeElement.textContent).toContain('Page 2 of 3');
     expect(fixture.nativeElement.textContent).toContain('SKU-2');
+  });
+});
+
+describe('ItemsPageComponent compact catalog', () => {
+  let fixture!: ComponentFixture<ItemsPageComponent>;
+  let http: HttpTestingController;
+
+  beforeEach(async () => {
+    TestBed.resetTestingModule();
+    await TestBed.configureTestingModule({
+      imports: [ItemsPageComponent],
+      providers: [
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        {
+          provide: ActivatedRoute,
+          useFactory: (): { snapshot: { queryParamMap: ParamMap } } => ({
+            snapshot: { queryParamMap: convertToParamMap({}) },
+          }),
+        },
+        {
+          provide: Router,
+          useValue: { navigate: (): Promise<boolean> => Promise.resolve(true) },
+        },
+        { provide: CompactLayout, useValue: { matches: signal(true) } },
+      ],
+    }).compileComponents();
+
+    http = TestBed.inject(HttpTestingController);
+    fixture = TestBed.createComponent(ItemsPageComponent);
+  });
+
+  afterEach(() => {
+    http.verify();
+  });
+
+  it('lists items as cards and sorts from the select', () => {
+    fixture.detectChanges();
+    http
+      .expectOne('http://localhost:8080/api/v1/items')
+      .flush([catalogItem('1', 'SKU-1'), catalogItem('2', 'SKU-2')]);
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.querySelector('table')).toBeNull();
+    expect(fixture.nativeElement.querySelectorAll('app-item-card').length).toBe(2);
+
+    const select: HTMLSelectElement = fixture.nativeElement.querySelector('.sort-choice select');
+    select.value = 'sku:desc';
+    select.dispatchEvent(new Event('change'));
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.store.sortColumn()).toBe('sku');
+    expect(fixture.componentInstance.store.sortDirection()).toBe('desc');
+    expect(fixture.nativeElement.querySelector('app-item-card').textContent).toContain('SKU-2');
+  });
+
+  it('shows the field message on the card being edited', () => {
+    fixture.detectChanges();
+    http.expectOne('http://localhost:8080/api/v1/items').flush([catalogItem('1', 'SKU-9')]);
+    fixture.detectChanges();
+
+    buttonNamed(fixture.nativeElement, 'Edit').click();
+    fixture.detectChanges();
+    fixture.componentInstance.editForm.controls.sku.setValue('');
+    buttonNamed(fixture.nativeElement, 'Save').click();
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.textContent).toContain('SKU is required.');
   });
 });
 

@@ -2,6 +2,7 @@ import { CurrencyPipe } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
+  computed,
   DestroyRef,
   inject,
   OnInit,
@@ -9,20 +10,33 @@ import {
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule } from '@angular/forms';
+import { CompactLayout } from '../core/layout/compact-layout';
 import { NotificationService } from '../core/services/notification.service';
 import { PaginationComponent } from '../shared/components/pagination.component';
+import { SkeletonLoaderComponent } from '../shared/components/skeleton-loader.component';
 import { TableSkeletonComponent } from '../shared/components/table-skeleton.component';
 import { CatalogUrlSync } from './catalog-url.sync';
-import { fieldError, firstFieldError } from './field-error';
+import { firstFieldError } from './field-error';
+import { ItemCardComponent } from './item-card.component';
 import { asStockFilter } from './item-filters';
 import { blankItem, buildItemForm } from './item-form';
+import { ItemFormFieldsComponent } from './item-form-fields.component';
 import { InventoryItem } from './item.model';
 import { ItemsStore } from './items.store';
+import { formatSortChoice, parseSortChoice, SORT_OPTIONS } from './sort-choice';
 
 @Component({
   selector: 'app-items-page',
   standalone: true,
-  imports: [ReactiveFormsModule, CurrencyPipe, TableSkeletonComponent, PaginationComponent],
+  imports: [
+    ReactiveFormsModule,
+    CurrencyPipe,
+    TableSkeletonComponent,
+    SkeletonLoaderComponent,
+    PaginationComponent,
+    ItemFormFieldsComponent,
+    ItemCardComponent,
+  ],
   templateUrl: './items-page.component.html',
   styleUrl: './items-page.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -31,9 +45,15 @@ export class ItemsPageComponent implements OnInit {
   private readonly destroyRef = inject(DestroyRef);
   private readonly notifications = inject(NotificationService);
   private readonly urlSync = inject(CatalogUrlSync);
+  private readonly layout = inject(CompactLayout);
   readonly store = inject(ItemsStore);
+  readonly compact = this.layout.matches;
   readonly searchDraft = signal('');
-  readonly messageFor = fieldError;
+  readonly sortOptions = SORT_OPTIONS;
+  readonly sortChoice = computed(() =>
+    formatSortChoice(this.store.sortColumn(), this.store.sortDirection())
+  );
+  readonly skeletonRows = [1, 2, 3];
 
   readonly editingId = signal<string | null>(null);
   readonly deletingId = signal<string | null>(null);
@@ -68,6 +88,18 @@ export class ItemsPageComponent implements OnInit {
 
   onMaxPrice(event: Event): void {
     this.store.setMaxPrice(controlValue(event));
+  }
+
+  onSortChoice(event: Event): void {
+    const value = controlValue(event);
+    if (!value) {
+      this.store.setSort(null);
+      return;
+    }
+    const choice = parseSortChoice(value);
+    if (choice) {
+      this.store.setSort(choice.column, choice.direction);
+    }
   }
 
   toggleSort(column: keyof InventoryItem): void {
@@ -119,9 +151,11 @@ export class ItemsPageComponent implements OnInit {
     const id = this.editingId();
     if (!id || this.editForm.invalid) {
       this.editForm.markAllAsTouched();
-      this.notifications.error(
-        firstFieldError(this.editForm.controls) ?? 'Check the item fields before saving.'
-      );
+      if (!this.compact()) {
+        this.notifications.error(
+          firstFieldError(this.editForm.controls) ?? 'Check the item fields before saving.'
+        );
+      }
       return;
     }
 

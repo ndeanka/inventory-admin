@@ -17,34 +17,7 @@
   <div class="layout">
     <form class="panel" [formGroup]="form" (ngSubmit)="submit()">
       <h2>Add item</h2>
-      <label>
-        SKU
-        <input formControlName="sku" autocomplete="off" />
-        @if (messageFor('sku', form.controls.sku); as message) {
-          <span class="field-error">{{ message }}</span>
-        }
-      </label>
-      <label>
-        Name
-        <input formControlName="name" />
-        @if (messageFor('name', form.controls.name); as message) {
-          <span class="field-error">{{ message }}</span>
-        }
-      </label>
-      <label>
-        Qty on hand
-        <input type="number" formControlName="quantityOnHand" min="0" step="1" />
-        @if (messageFor('quantityOnHand', form.controls.quantityOnHand); as message) {
-          <span class="field-error">{{ message }}</span>
-        }
-      </label>
-      <label>
-        Unit price
-        <input type="number" formControlName="unitPrice" min="0" step="0.01" />
-        @if (messageFor('unitPrice', form.controls.unitPrice); as message) {
-          <span class="field-error">{{ message }}</span>
-        }
-      </label>
+      <app-item-form-fields [form]="form" />
       <button type="submit" [disabled]="store.saving() || form.invalid">
         {{ store.saving() ? 'Saving…' : 'Create' }}
       </button>
@@ -97,22 +70,41 @@
             (change)="onMaxPrice($event)"
           />
         </label>
+        @if (compact()) {
+          <label class="sort-choice">
+            Sort
+            <select [value]="sortChoice()" (change)="onSortChoice($event)">
+              <option value="">Catalog order</option>
+              @for (option of sortOptions; track option.value) {
+                <option [value]="option.value">{{ option.label }}</option>
+              }
+            </select>
+          </label>
+        }
       </div>
       @if (store.loading()) {
-        <table>
-          <thead>
-            <tr>
-              <th>SKU</th>
-              <th>Name</th>
-              <th>Qty</th>
-              <th>Price</th>
-              <th>Actions</th>
-            </tr>
-          </thead>
-          <tbody>
-            <app-table-skeleton [rows]="5" [columns]="5" />
-          </tbody>
-        </table>
+        @if (compact()) {
+          <div class="card-skeletons" aria-busy="true">
+            @for (row of skeletonRows; track row) {
+              <app-skeleton-loader height="5.5rem" />
+            }
+          </div>
+        } @else {
+          <table aria-busy="true">
+            <thead>
+              <tr>
+                <th>SKU</th>
+                <th>Name</th>
+                <th>Qty</th>
+                <th>Price</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody>
+              <app-table-skeleton [rows]="5" [columns]="5" />
+            </tbody>
+          </table>
+        }
       } @else if (store.filteredAndSortedItems().length === 0) {
         <p class="muted">
           @if (store.hasActiveFilters()) {
@@ -122,88 +114,109 @@
           }
         </p>
       } @else {
-        <table>
-          <thead>
-            <tr>
-              <th class="sortable" (click)="toggleSort('sku')">
-                SKU
-                @if (store.sortColumn() === 'sku') {
-                  <span class="sort-indicator">{{
-                    store.sortDirection() === 'asc' ? '↑' : '↓'
-                  }}</span>
-                }
-              </th>
-              <th class="sortable" (click)="toggleSort('name')">
-                Name
-                @if (store.sortColumn() === 'name') {
-                  <span class="sort-indicator">{{
-                    store.sortDirection() === 'asc' ? '↑' : '↓'
-                  }}</span>
-                }
-              </th>
-              <th class="sortable" (click)="toggleSort('quantityOnHand')">
-                Qty
-                @if (store.sortColumn() === 'quantityOnHand') {
-                  <span class="sort-indicator">{{
-                    store.sortDirection() === 'asc' ? '↑' : '↓'
-                  }}</span>
-                }
-              </th>
-              <th class="sortable" (click)="toggleSort('unitPrice')">
-                Price
-                @if (store.sortColumn() === 'unitPrice') {
-                  <span class="sort-indicator">{{
-                    store.sortDirection() === 'asc' ? '↑' : '↓'
-                  }}</span>
-                }
-              </th>
-              <th>Actions</th>
-            </tr>
-          </thead>
-          <tbody>
+        @if (compact()) {
+          <ul class="item-cards">
             @for (item of store.pagedItems(); track item.id) {
-              <tr>
-                @if (editingId() === item.id) {
-                  <td><input [formControl]="editForm.controls.sku" /></td>
-                  <td><input [formControl]="editForm.controls.name" /></td>
-                  <td>
-                    <input
-                      type="number"
-                      [formControl]="editForm.controls.quantityOnHand"
-                      min="0"
-                      step="1"
-                    />
-                  </td>
-                  <td>
-                    <input
-                      type="number"
-                      [formControl]="editForm.controls.unitPrice"
-                      min="0"
-                      step="0.01"
-                    />
-                  </td>
-                  <td class="actions">
-                    <button type="button" (click)="saveEdit()" [disabled]="store.saving()">
-                      Save
-                    </button>
-                    <button type="button" class="ghost" (click)="cancelEdit()">Cancel</button>
-                  </td>
-                } @else {
-                  <td>{{ item.sku }}</td>
-                  <td>{{ item.name }}</td>
-                  <td>{{ item.quantityOnHand }}</td>
-                  <td>{{ item.unitPrice | currency: 'USD' }}</td>
-                  <td class="actions">
-                    <button type="button" class="ghost" (click)="startEdit(item)">Edit</button>
-                    <button type="button" class="ghost" (click)="confirmDelete(item.id)">
-                      Delete
-                    </button>
-                  </td>
-                }
-              </tr>
+              <li>
+                <app-item-card
+                  [item]="item"
+                  [editing]="editingId() === item.id"
+                  [saving]="store.saving()"
+                  [form]="editForm"
+                  (edit)="startEdit(item)"
+                  (cancelEdit)="cancelEdit()"
+                  (save)="saveEdit()"
+                  (deleteItem)="confirmDelete(item.id)"
+                />
+              </li>
             }
-          </tbody>
-        </table>
+          </ul>
+        } @else {
+          <table>
+            <thead>
+              <tr>
+                <th class="sortable" (click)="toggleSort('sku')">
+                  SKU
+                  @if (store.sortColumn() === 'sku') {
+                    <span class="sort-indicator">{{
+                      store.sortDirection() === 'asc' ? '↑' : '↓'
+                    }}</span>
+                  }
+                </th>
+                <th class="sortable" (click)="toggleSort('name')">
+                  Name
+                  @if (store.sortColumn() === 'name') {
+                    <span class="sort-indicator">{{
+                      store.sortDirection() === 'asc' ? '↑' : '↓'
+                    }}</span>
+                  }
+                </th>
+                <th class="sortable" (click)="toggleSort('quantityOnHand')">
+                  Qty
+                  @if (store.sortColumn() === 'quantityOnHand') {
+                    <span class="sort-indicator">{{
+                      store.sortDirection() === 'asc' ? '↑' : '↓'
+                    }}</span>
+                  }
+                </th>
+                <th class="sortable" (click)="toggleSort('unitPrice')">
+                  Price
+                  @if (store.sortColumn() === 'unitPrice') {
+                    <span class="sort-indicator">{{
+                      store.sortDirection() === 'asc' ? '↑' : '↓'
+                    }}</span>
+                  }
+                </th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (item of store.pagedItems(); track item.id) {
+                <tr>
+                  @if (editingId() === item.id) {
+                    <td><input [formControl]="editForm.controls.sku" aria-label="SKU" /></td>
+                    <td><input [formControl]="editForm.controls.name" aria-label="Name" /></td>
+                    <td>
+                      <input
+                        type="number"
+                        [formControl]="editForm.controls.quantityOnHand"
+                        min="0"
+                        step="1"
+                        aria-label="Quantity"
+                      />
+                    </td>
+                    <td>
+                      <input
+                        type="number"
+                        [formControl]="editForm.controls.unitPrice"
+                        min="0"
+                        step="0.01"
+                        aria-label="Unit price"
+                      />
+                    </td>
+                    <td class="actions">
+                      <button type="button" (click)="saveEdit()" [disabled]="store.saving()">
+                        Save
+                      </button>
+                      <button type="button" class="ghost" (click)="cancelEdit()">Cancel</button>
+                    </td>
+                  } @else {
+                    <td>{{ item.sku }}</td>
+                    <td>{{ item.name }}</td>
+                    <td>{{ item.quantityOnHand }}</td>
+                    <td>{{ item.unitPrice | currency: 'USD' }}</td>
+                    <td class="actions">
+                      <button type="button" class="ghost" (click)="startEdit(item)">Edit</button>
+                      <button type="button" class="ghost" (click)="confirmDelete(item.id)">
+                        Delete
+                      </button>
+                    </td>
+                  }
+                </tr>
+              }
+            </tbody>
+          </table>
+        }
         <app-pagination
           [page]="store.currentPage()"
           [pageSize]="store.pageSize()"

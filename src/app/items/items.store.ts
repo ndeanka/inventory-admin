@@ -4,7 +4,7 @@ import { EMPTY, Observable, Subject } from 'rxjs';
 import { catchError, debounceTime, tap } from 'rxjs/operators';
 import { NotificationService } from '../core/services/notification.service';
 import { apiErrorMessage } from './api-error';
-import { CatalogQuery } from './catalog-query';
+import { CatalogQuery, CatalogSortColumn, SortDirection } from './catalog-query';
 import { filterItems, sortItems, StockFilter } from './item-filters';
 import { ItemApiService } from './item-api.service';
 import { CreateInventoryItem, InventoryItem, UpdateInventoryItem } from './item.model';
@@ -144,6 +144,10 @@ export class ItemsStore {
       return;
     }
     this.updateState({ pageSize: Math.trunc(pageSize), page: 1 });
+  }
+
+  setSort(column: CatalogSortColumn | null, direction: SortDirection = 'asc'): void {
+    this.updateState({ sortColumn: column, sortDirection: direction });
   }
 
   toggleSort(column: keyof InventoryItem): void {

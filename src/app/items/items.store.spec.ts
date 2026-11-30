@@ -163,6 +163,12 @@ describe('ItemsStore', () => {
     store.toggleSort('unitPrice');
     expect(store.sortDirection()).toBe('desc');
     expect(store.filteredAndSortedItems().map((row) => row.sku)).toEqual(['A', 'B']);
+
+    store.setSort('sku', 'asc');
+    expect(store.filteredAndSortedItems().map((row) => row.sku)).toEqual(['A', 'B']);
+    store.setSort(null);
+    expect(store.sortColumn()).toBeNull();
+    expect(store.filteredAndSortedItems().map((row) => row.sku)).toEqual(['B', 'A']);
   }));
 
   it('pages the filtered catalog and returns to the first page after a search', fakeAsync(() => {

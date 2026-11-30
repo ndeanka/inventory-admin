@@ -1,0 +1,28 @@
+<label>
+  SKU
+  <input [formControl]="form().controls.sku" autocomplete="off" />
+  @if (messageFor('sku', form().controls.sku); as message) {
+    <span class="field-error">{{ message }}</span>
+  }
+</label>
+<label>
+  Name
+  <input [formControl]="form().controls.name" />
+  @if (messageFor('name', form().controls.name); as message) {
+    <span class="field-error">{{ message }}</span>
+  }
+</label>
+<label>
+  Qty on hand
+  <input type="number" [formControl]="form().controls.quantityOnHand" min="0" step="1" />
+  @if (messageFor('quantityOnHand', form().controls.quantityOnHand); as message) {
+    <span class="field-error">{{ message }}</span>
+  }
+</label>
+<label>
+  Unit price
+  <input type="number" [formControl]="form().controls.unitPrice" min="0" step="0.01" />
+  @if (messageFor('unitPrice', form().controls.unitPrice); as message) {
+    <span class="field-error">{{ message }}</span>
+  }
+</label>

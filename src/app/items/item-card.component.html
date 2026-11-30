@@ -1,0 +1,27 @@
+<article class="item-card">
+  @if (editing() && form(); as itemForm) {
+    <h3>Edit {{ item().sku }}</h3>
+    <app-item-form-fields [form]="itemForm" />
+    <div class="item-card__actions">
+      <button type="button" (click)="save.emit()" [disabled]="saving()">Save</button>
+      <button type="button" class="ghost" (click)="cancelEdit.emit()">Cancel</button>
+    </div>
+  } @else {
+    <p class="item-card__sku">{{ item().sku }}</p>
+    <h3>{{ item().name }}</h3>
+    <dl class="facts">
+      <div>
+        <dt>Qty</dt>
+        <dd>{{ item().quantityOnHand }}</dd>
+      </div>
+      <div>
+        <dt>Price</dt>
+        <dd>{{ item().unitPrice | currency: 'USD' }}</dd>
+      </div>
+    </dl>
+    <div class="item-card__actions">
+      <button type="button" class="ghost" (click)="edit.emit()">Edit</button>
+      <button type="button" class="ghost" (click)="deleteItem.emit()">Delete</button>
+    </div>
+  }
+</article>
