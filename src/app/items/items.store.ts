@@ -58,6 +58,16 @@ export class ItemsStore {
   readonly sortDirection = computed(() => this.state().sortDirection);
   readonly pageSize = computed(() => this.state().pageSize);
   readonly page = computed(() => this.state().page);
+  readonly catalogQuery = computed<CatalogQuery>(() => ({
+    searchQuery: this.searchQuery(),
+    stockFilter: this.stockFilter(),
+    minPrice: this.minPrice(),
+    maxPrice: this.maxPrice(),
+    sortColumn: this.sortColumn(),
+    sortDirection: this.sortDirection(),
+    page: this.page(),
+    pageSize: this.pageSize(),
+  }));
 
   readonly hasActiveFilters = computed(
     () =>
