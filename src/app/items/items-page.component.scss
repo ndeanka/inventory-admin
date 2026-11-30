@@ -122,11 +122,27 @@ td {
 }
 
 .search-bar {
-  margin-bottom: 1rem;
+  margin-bottom: 0.75rem;
 
   input {
     width: 100%;
     max-width: 400px;
+  }
+}
+
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  margin-bottom: 1rem;
+
+  label {
+    margin: 0;
+  }
+
+  input,
+  select {
+    min-width: 7rem;
   }
 }
 

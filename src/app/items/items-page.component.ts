@@ -3,15 +3,18 @@ import {
   ChangeDetectionStrategy,
   Component,
   DestroyRef,
+  effect,
   inject,
   OnInit,
   signal,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import { ActivatedRoute, Router } from '@angular/router';
 import { NotificationService } from '../core/services/notification.service';
 import { PaginationComponent } from '../shared/components/pagination.component';
 import { TableSkeletonComponent } from '../shared/components/table-skeleton.component';
+import { readCatalogQuery, writeCatalogQuery } from './catalog-query';
 import { InventoryItem } from './item.model';
 import { wholeNumber } from './item.validators';
 import { ItemsStore } from './items.store';
@@ -28,7 +31,10 @@ export class ItemsPageComponent implements OnInit {
   private readonly fb = inject(FormBuilder);
   private readonly destroyRef = inject(DestroyRef);
   private readonly notifications = inject(NotificationService);
+  private readonly route = inject(ActivatedRoute);
+  private readonly router = inject(Router);
   readonly store = inject(ItemsStore);
+  readonly searchDraft = signal('');
 
   readonly editingId = signal<string | null>(null);
   readonly deletingId = signal<string | null>(null);
@@ -47,12 +53,53 @@ export class ItemsPageComponent implements OnInit {
     unitPrice: [0, [Validators.required, Validators.min(0)]],
   });
 
+  constructor() {
+    const initial = readCatalogQuery(this.route.snapshot.queryParamMap);
+    this.store.applyQueryState(initial);
+    this.searchDraft.set(initial.searchQuery);
+    let written = JSON.stringify(writeCatalogQuery(initial));
+
+    effect(() => {
+      const params = writeCatalogQuery({
+        searchQuery: this.store.searchQuery(),
+        stockFilter: this.store.stockFilter(),
+        minPrice: this.store.minPrice(),
+        maxPrice: this.store.maxPrice(),
+        sortColumn: this.store.sortColumn(),
+        sortDirection: this.store.sortDirection(),
+        page: this.store.page(),
+        pageSize: this.store.pageSize(),
+      });
+      const serialized = JSON.stringify(params);
+      if (serialized === written) {
+        return;
+      }
+      written = serialized;
+      void this.router.navigate([], { queryParams: params, replaceUrl: true });
+    });
+  }
+
   ngOnInit(): void {
     this.store.loadItems();
   }
 
   onSearchInput(value: string): void {
+    this.searchDraft.set(value);
     this.store.setSearchQuery(value);
+  }
+
+  onStockFilter(value: string): void {
+    if (value === 'in' || value === 'low' || value === 'out' || value === 'all') {
+      this.store.setStockFilter(value);
+    }
+  }
+
+  onMinPrice(value: string): void {
+    this.store.setMinPrice(value);
+  }
+
+  onMaxPrice(value: string): void {
+    this.store.setMaxPrice(value);
   }
 
   toggleSort(column: keyof InventoryItem): void {

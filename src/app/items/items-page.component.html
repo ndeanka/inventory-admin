@@ -47,9 +47,47 @@
         <input
           type="search"
           placeholder="Search by SKU or name..."
+          [value]="searchDraft()"
           (input)="onSearchInput($any($event.target).value)"
           aria-label="Search items"
         />
+      </div>
+      <div class="filters">
+        <label>
+          Stock
+          <select
+            aria-label="Stock filter"
+            [value]="store.stockFilter()"
+            (change)="onStockFilter($any($event.target).value)"
+          >
+            <option value="all">All</option>
+            <option value="in">In stock</option>
+            <option value="low">Low stock (1–5)</option>
+            <option value="out">Out of stock</option>
+          </select>
+        </label>
+        <label>
+          Min price
+          <input
+            type="number"
+            min="0"
+            step="0.01"
+            aria-label="Minimum price"
+            [value]="store.minPrice() ?? ''"
+            (change)="onMinPrice($any($event.target).value)"
+          />
+        </label>
+        <label>
+          Max price
+          <input
+            type="number"
+            min="0"
+            step="0.01"
+            aria-label="Maximum price"
+            [value]="store.maxPrice() ?? ''"
+            (change)="onMaxPrice($any($event.target).value)"
+          />
+        </label>
       </div>
       @if (store.loading()) {
         <table>
@@ -68,8 +106,8 @@
         </table>
       } @else if (store.filteredAndSortedItems().length === 0) {
         <p class="muted">
-          @if (store.searchQuery()) {
-            No items found matching "{{ store.searchQuery() }}".
+          @if (store.hasActiveFilters()) {
+            No items match the current search or filters.
           } @else {
             No items yet. Create one or seed via the API.
           }
