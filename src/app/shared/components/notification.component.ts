@@ -34,19 +34,22 @@ import { NotificationService } from '../../core/services/notification.service';
       }
 
       .notification {
-        padding: 1rem;
-        border-radius: 4px;
+        padding: 0.85rem 1rem;
+        border-radius: var(--radius);
+        border: 1px solid var(--border);
+        background: var(--surface);
+        color: var(--text);
         display: flex;
         justify-content: space-between;
         align-items: center;
         gap: 1rem;
-        box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
+        box-shadow: var(--shadow);
       }
 
       .notification button {
         background: none;
         border: none;
-        color: inherit;
+        color: var(--muted);
         font-size: 1.25rem;
         line-height: 1;
         cursor: pointer;
@@ -54,21 +57,15 @@ import { NotificationService } from '../../core/services/notification.service';
       }
 
       .notification--success {
-        background: #d4edda;
-        color: #155724;
-        border: 1px solid #c3e6cb;
+        border-left: 3px solid var(--tone-in);
       }
 
       .notification--error {
-        background: #f8d7da;
-        color: #721c24;
-        border: 1px solid #f5c6cb;
+        border-left: 3px solid var(--danger);
       }
 
       .notification--info {
-        background: #d1ecf1;
-        color: #0c5460;
-        border: 1px solid #bee5eb;
+        border-left: 3px solid var(--accent);
       }
     `,
   ],

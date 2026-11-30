@@ -66,6 +66,25 @@ describe('ItemsPageComponent', () => {
     expect(fixture.nativeElement.querySelector('app-item-card')).toBeNull();
   });
 
+  it('enables create when the item fields are valid', () => {
+    create();
+    fixture.detectChanges();
+    http.expectOne('http://localhost:8080/api/v1/items').flush([]);
+
+    const button: HTMLButtonElement = fixture.nativeElement.querySelector('button[type="submit"]');
+    expect(button.disabled).toBe(true);
+
+    fixture.componentInstance.form.setValue({
+      sku: 'SKU-1',
+      name: 'Bolt',
+      quantityOnHand: 1,
+      unitPrice: 2,
+    });
+    fixture.detectChanges();
+
+    expect(button.disabled).toBe(false);
+  });
+
   it('does not create an item when the form is empty', () => {
     create();
     fixture.detectChanges();

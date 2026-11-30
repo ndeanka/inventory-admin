@@ -9,10 +9,10 @@ import { NgStyle } from '@angular/common';
   styles: [
     `
       .skeleton {
-        background: linear-gradient(90deg, #f0f0f0 25%, #e0e0e0 50%, #f0f0f0 75%);
+        background: linear-gradient(90deg, var(--row) 25%, var(--border) 50%, var(--row) 75%);
         background-size: 200% 100%;
         animation: loading 1.5s infinite;
-        border-radius: 4px;
+        border-radius: var(--radius-sm);
       }
 
       @keyframes loading {
