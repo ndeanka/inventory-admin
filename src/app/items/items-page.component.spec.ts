@@ -60,6 +60,9 @@ describe('ItemsPageComponent', () => {
     fixture.componentInstance.submit();
     http.expectNone('http://localhost:8080/api/v1/items');
     expect(fixture.componentInstance.form.touched).toBe(true);
+    fixture.detectChanges();
+    expect(fixture.nativeElement.textContent).toContain('SKU is required.');
+    expect(fixture.nativeElement.textContent).toContain('Name is required.');
   });
 
   it('keeps entered values when create fails', () => {

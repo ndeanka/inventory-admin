@@ -1,5 +1,5 @@
 import { InventoryItem } from './item.model';
-import { filterItems, sortItems } from './item-filters';
+import { asStockFilter, filterItems, sortItems } from './item-filters';
 
 function item(overrides: Partial<InventoryItem>): InventoryItem {
   return {
@@ -19,6 +19,13 @@ const catalog = [
   item({ id: '2', sku: 'B', name: 'Bolt', quantityOnHand: 3, unitPrice: 9 }),
   item({ id: '3', sku: 'C', name: 'Cable', quantityOnHand: 12, unitPrice: 4 }),
 ];
+
+describe('asStockFilter', () => {
+  it('accepts the known stock filters and rejects anything else', () => {
+    expect(asStockFilter('low')).toBe('low');
+    expect(asStockFilter('plenty')).toBeNull();
+  });
+});
 
 describe('filterItems', () => {
   it('keeps low stock and drops empty and healthy rows', () => {

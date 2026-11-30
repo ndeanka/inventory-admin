@@ -3,20 +3,20 @@ import {
   ChangeDetectionStrategy,
   Component,
   DestroyRef,
-  effect,
   inject,
   OnInit,
   signal,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
-import { ActivatedRoute, Router } from '@angular/router';
+import { FormBuilder, ReactiveFormsModule } from '@angular/forms';
 import { NotificationService } from '../core/services/notification.service';
 import { PaginationComponent } from '../shared/components/pagination.component';
 import { TableSkeletonComponent } from '../shared/components/table-skeleton.component';
-import { readCatalogQuery, writeCatalogQuery } from './catalog-query';
+import { CatalogUrlSync } from './catalog-url.sync';
+import { fieldError, firstFieldError } from './field-error';
+import { asStockFilter } from './item-filters';
+import { blankItem, buildItemForm } from './item-form';
 import { InventoryItem } from './item.model';
-import { wholeNumber } from './item.validators';
 import { ItemsStore } from './items.store';
 
 @Component({
@@ -28,78 +28,46 @@ import { ItemsStore } from './items.store';
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class ItemsPageComponent implements OnInit {
-  private readonly fb = inject(FormBuilder);
   private readonly destroyRef = inject(DestroyRef);
   private readonly notifications = inject(NotificationService);
-  private readonly route = inject(ActivatedRoute);
-  private readonly router = inject(Router);
+  private readonly urlSync = inject(CatalogUrlSync);
   readonly store = inject(ItemsStore);
   readonly searchDraft = signal('');
+  readonly messageFor = fieldError;
 
   readonly editingId = signal<string | null>(null);
   readonly deletingId = signal<string | null>(null);
 
-  readonly form = this.fb.nonNullable.group({
-    sku: ['', [Validators.required, Validators.maxLength(64)]],
-    name: ['', [Validators.required, Validators.maxLength(200)]],
-    quantityOnHand: [0, [Validators.required, Validators.min(0), wholeNumber()]],
-    unitPrice: [0, [Validators.required, Validators.min(0)]],
-  });
-
-  readonly editForm = this.fb.nonNullable.group({
-    sku: ['', [Validators.required, Validators.maxLength(64)]],
-    name: ['', [Validators.required, Validators.maxLength(200)]],
-    quantityOnHand: [0, [Validators.required, Validators.min(0), wholeNumber()]],
-    unitPrice: [0, [Validators.required, Validators.min(0)]],
-  });
+  readonly form = buildItemForm(inject(FormBuilder));
+  readonly editForm = buildItemForm(inject(FormBuilder));
 
   constructor() {
-    const initial = readCatalogQuery(this.route.snapshot.queryParamMap);
-    this.store.applyQueryState(initial);
-    this.searchDraft.set(initial.searchQuery);
-    let written = JSON.stringify(writeCatalogQuery(initial));
-
-    effect(() => {
-      const params = writeCatalogQuery({
-        searchQuery: this.store.searchQuery(),
-        stockFilter: this.store.stockFilter(),
-        minPrice: this.store.minPrice(),
-        maxPrice: this.store.maxPrice(),
-        sortColumn: this.store.sortColumn(),
-        sortDirection: this.store.sortDirection(),
-        page: this.store.page(),
-        pageSize: this.store.pageSize(),
-      });
-      const serialized = JSON.stringify(params);
-      if (serialized === written) {
-        return;
-      }
-      written = serialized;
-      void this.router.navigate([], { queryParams: params, replaceUrl: true });
-    });
+    this.searchDraft.set(this.urlSync.connect());
   }
 
   ngOnInit(): void {
     this.store.loadItems();
   }
 
-  onSearchInput(value: string): void {
+  onSearchInput(event: Event): void {
+    const value = controlValue(event);
     this.searchDraft.set(value);
     this.store.setSearchQuery(value);
   }
 
-  onStockFilter(value: string): void {
-    if (value === 'in' || value === 'low' || value === 'out' || value === 'all') {
-      this.store.setStockFilter(value);
+  onStockFilter(event: Event): void {
+    const stock = asStockFilter(controlValue(event));
+    if (stock) {
+      this.store.setStockFilter(stock);
     }
   }
 
-  onMinPrice(value: string): void {
-    this.store.setMinPrice(value);
+  onMinPrice(event: Event): void {
+    this.store.setMinPrice(controlValue(event));
   }
 
-  onMaxPrice(value: string): void {
-    this.store.setMaxPrice(value);
+  onMaxPrice(event: Event): void {
+    this.store.setMaxPrice(controlValue(event));
   }
 
   toggleSort(column: keyof InventoryItem): void {
@@ -128,7 +96,7 @@ export class ItemsPageComponent implements OnInit {
       .createItem(this.form.getRawValue())
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe(() => {
-        this.form.reset({ sku: '', name: '', quantityOnHand: 0, unitPrice: 0 });
+        this.form.reset(blankItem);
       });
   }
 
@@ -149,12 +117,10 @@ export class ItemsPageComponent implements OnInit {
 
   saveEdit(): void {
     const id = this.editingId();
-    if (this.editForm.invalid || !id) {
+    if (!id || this.editForm.invalid) {
       this.editForm.markAllAsTouched();
       this.notifications.error(
-        this.editForm.controls.quantityOnHand.hasError('wholeNumber')
-          ? 'Quantity must be a whole number.'
-          : 'Check the item fields before saving.'
+        firstFieldError(this.editForm.controls) ?? 'Check the item fields before saving.'
       );
       return;
     }
@@ -189,4 +155,12 @@ export class ItemsPageComponent implements OnInit {
         this.deletingId.set(null);
       });
   }
+}
+
+function controlValue(event: Event): string {
+  const target = event.target;
+  if (target instanceof HTMLInputElement || target instanceof HTMLSelectElement) {
+    return target.value;
+  }
+  return '';
 }
