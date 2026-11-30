@@ -1,6 +1,5 @@
 import { ParamMap, Params } from '@angular/router';
 import { StockFilter } from './item-filters';
-import { InventoryItem } from './item.model';
 
 const SORT_COLUMNS = ['sku', 'name', 'quantityOnHand', 'unitPrice'] as const;
 const PAGE_SIZES = [5, 10, 25];
@@ -13,7 +12,7 @@ export interface CatalogQuery {
   stockFilter: StockFilter;
   minPrice: number | null;
   maxPrice: number | null;
-  sortColumn: keyof InventoryItem | null;
+  sortColumn: CatalogSortColumn | null;
   sortDirection: SortDirection;
   page: number;
   pageSize: number;

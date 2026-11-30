@@ -1,11 +1,21 @@
 import { provideHttpClient } from '@angular/common/http';
-import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import {
+  HttpTestingController,
+  provideHttpClientTesting,
+  TestRequest,
+} from '@angular/common/http/testing';
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ActivatedRoute, convertToParamMap, ParamMap, Router } from '@angular/router';
 import { CompactLayout } from '../core/layout/compact-layout';
-import { InventoryItem } from './item.model';
+import { InventoryItem, ItemPage } from './item.model';
 import { ItemsPageComponent } from './items-page.component';
+
+const base = 'http://localhost:8080/api/v1/items';
+
+function expectList(http: HttpTestingController): TestRequest {
+  return http.expectOne((request) => request.method === 'GET' && request.url === base);
+}
 
 describe('ItemsPageComponent', () => {
   let fixture!: ComponentFixture<ItemsPageComponent>;
@@ -47,8 +57,7 @@ describe('ItemsPageComponent', () => {
   it('loads the catalog when the page starts', () => {
     create();
     fixture.detectChanges();
-    const request = http.expectOne('http://localhost:8080/api/v1/items');
-    request.flush([]);
+    expectList(http).flush(catalogPage([]));
     fixture.detectChanges();
 
     expect(fixture.componentInstance.store.items()).toEqual([]);
@@ -60,10 +69,10 @@ describe('ItemsPageComponent', () => {
   it('does not create an item when the form is empty', () => {
     create();
     fixture.detectChanges();
-    http.expectOne('http://localhost:8080/api/v1/items').flush([]);
+    expectList(http).flush(catalogPage([]));
 
     fixture.componentInstance.submit();
-    http.expectNone('http://localhost:8080/api/v1/items');
+    http.expectNone((request) => request.method === 'POST');
     expect(fixture.componentInstance.form.touched).toBe(true);
     fixture.detectChanges();
     expect(fixture.nativeElement.textContent).toContain('SKU is required.');
@@ -73,7 +82,7 @@ describe('ItemsPageComponent', () => {
   it('keeps entered values when create fails', () => {
     create();
     fixture.detectChanges();
-    http.expectOne('http://localhost:8080/api/v1/items').flush([]);
+    expectList(http).flush(catalogPage([]));
 
     fixture.componentInstance.form.setValue({
       sku: 'SKU-9',
@@ -83,7 +92,7 @@ describe('ItemsPageComponent', () => {
     });
     fixture.componentInstance.submit();
 
-    const request = http.expectOne('http://localhost:8080/api/v1/items');
+    const request = http.expectOne(base);
     expect(request.request.method).toBe('POST');
     request.flush({ message: 'SKU already exists' }, { status: 409, statusText: 'Conflict' });
 
@@ -91,7 +100,7 @@ describe('ItemsPageComponent', () => {
     expect(fixture.componentInstance.store.error()).toBe('SKU already exists');
   });
 
-  it('restores the catalog from the URL', () => {
+  it('restores the catalog from the URL and asks the API for it', () => {
     query = { q: 'bolt', stock: 'low', page: '2', size: '5', min: '1', max: '9' };
     create();
 
@@ -104,27 +113,45 @@ describe('ItemsPageComponent', () => {
     expect(fixture.componentInstance.searchDraft()).toBe('bolt');
 
     fixture.detectChanges();
-    http.expectOne('http://localhost:8080/api/v1/items').flush([]);
+    const params = expectList(http).request.params;
+    expect(params.get('q')).toBe('bolt');
+    expect(params.get('stock')).toBe('low');
+    expect(params.get('page')).toBe('2');
+    expect(params.get('size')).toBe('5');
+    expect(params.get('min')).toBe('1');
+    expect(params.get('max')).toBe('9');
   });
 
-  it('shows the next page of the catalog', () => {
+  it('fetches the next page of the catalog', () => {
     create();
     fixture.detectChanges();
-    http
-      .expectOne('http://localhost:8080/api/v1/items')
-      .flush([catalogItem('1', 'SKU-1'), catalogItem('2', 'SKU-2'), catalogItem('3', 'SKU-3')]);
-    fixture.componentInstance.setPageSize(1);
+    expectList(http).flush(catalogPage([catalogItem('1', 'SKU-1')], { total: 25 }));
     fixture.detectChanges();
 
+    expect(fixture.nativeElement.textContent).toContain('Page 1 of 3');
     expect(fixture.nativeElement.textContent).toContain('SKU-1');
-    expect(fixture.nativeElement.textContent).not.toContain('SKU-2');
 
-    const next = buttonNamed(fixture.nativeElement, 'Next');
-    next.click();
+    buttonNamed(fixture.nativeElement, 'Next').click();
+    const request = expectList(http);
+    expect(request.request.params.get('page')).toBe('2');
+    request.flush(catalogPage([catalogItem('2', 'SKU-2')], { page: 2, total: 25 }));
     fixture.detectChanges();
 
     expect(fixture.nativeElement.textContent).toContain('Page 2 of 3');
     expect(fixture.nativeElement.textContent).toContain('SKU-2');
+    expect(fixture.nativeElement.textContent).not.toContain('SKU-1');
+  });
+
+  it('says when filters match nothing', () => {
+    create();
+    fixture.detectChanges();
+    expectList(http).flush(catalogPage([], { total: 0 }));
+
+    fixture.componentInstance.store.setStockFilter('out');
+    expectList(http).flush(catalogPage([], { total: 0 }));
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.textContent).toContain('No items match the current search');
   });
 });
 
@@ -163,9 +190,7 @@ describe('ItemsPageComponent compact catalog', () => {
 
   it('lists items as cards and sorts from the select', () => {
     fixture.detectChanges();
-    http
-      .expectOne('http://localhost:8080/api/v1/items')
-      .flush([catalogItem('1', 'SKU-1'), catalogItem('2', 'SKU-2')]);
+    expectList(http).flush(catalogPage([catalogItem('1', 'SKU-1'), catalogItem('2', 'SKU-2')]));
     fixture.detectChanges();
 
     expect(fixture.nativeElement.querySelector('table')).toBeNull();
@@ -174,6 +199,11 @@ describe('ItemsPageComponent compact catalog', () => {
     const select: HTMLSelectElement = fixture.nativeElement.querySelector('.sort-choice select');
     select.value = 'sku:desc';
     select.dispatchEvent(new Event('change'));
+
+    const request = expectList(http);
+    expect(request.request.params.get('sort')).toBe('sku');
+    expect(request.request.params.get('dir')).toBe('desc');
+    request.flush(catalogPage([catalogItem('2', 'SKU-2'), catalogItem('1', 'SKU-1')]));
     fixture.detectChanges();
 
     expect(fixture.componentInstance.store.sortColumn()).toBe('sku');
@@ -181,9 +211,23 @@ describe('ItemsPageComponent compact catalog', () => {
     expect(fixture.nativeElement.querySelector('app-item-card').textContent).toContain('SKU-2');
   });
 
+  it('sends the loaded version with an edit so stale saves are rejected', () => {
+    fixture.detectChanges();
+    expectList(http).flush(catalogPage([{ ...catalogItem('1', 'SKU-1'), version: 4 }]));
+
+    const [item] = fixture.componentInstance.store.items();
+    fixture.componentInstance.startEdit(item);
+    fixture.componentInstance.saveEdit();
+
+    const request = http.expectOne(`${base}/1`);
+    expect(request.request.method).toBe('PUT');
+    expect(request.request.body).toEqual(jasmine.objectContaining({ sku: 'SKU-1', version: 4 }));
+    request.flush(null, { status: 409, statusText: 'Conflict' });
+  });
+
   it('shows the field message on the card being edited', () => {
     fixture.detectChanges();
-    http.expectOne('http://localhost:8080/api/v1/items').flush([catalogItem('1', 'SKU-9')]);
+    expectList(http).flush(catalogPage([catalogItem('1', 'SKU-9')]));
     fixture.detectChanges();
 
     buttonNamed(fixture.nativeElement, 'Edit').click();
@@ -196,6 +240,10 @@ describe('ItemsPageComponent compact catalog', () => {
   });
 });
 
+function catalogPage(items: InventoryItem[], overrides: Partial<ItemPage> = {}): ItemPage {
+  return { items, page: 1, size: 10, total: items.length, ...overrides };
+}
+
 function catalogItem(id: string, sku: string): InventoryItem {
   return {
     id,
@@ -203,6 +251,7 @@ function catalogItem(id: string, sku: string): InventoryItem {
     name: sku,
     quantityOnHand: 1,
     unitPrice: 1,
+    version: 0,
     createdAt: '2026-01-01T00:00:00Z',
     updatedAt: '2026-01-01T00:00:00Z',
   };

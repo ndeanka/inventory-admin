@@ -15,6 +15,7 @@ import { NotificationService } from '../core/services/notification.service';
 import { PaginationComponent } from '../shared/components/pagination.component';
 import { SkeletonLoaderComponent } from '../shared/components/skeleton-loader.component';
 import { TableSkeletonComponent } from '../shared/components/table-skeleton.component';
+import { CatalogSortColumn } from './catalog-query';
 import { CatalogUrlSync } from './catalog-url.sync';
 import { firstFieldError } from './field-error';
 import { ItemCardComponent } from './item-card.component';
@@ -56,6 +57,7 @@ export class ItemsPageComponent implements OnInit {
   readonly skeletonRows = [1, 2, 3];
 
   readonly editingId = signal<string | null>(null);
+  private editingVersion = 0;
   readonly deletingId = signal<string | null>(null);
 
   readonly form = buildItemForm(inject(FormBuilder));
@@ -102,7 +104,7 @@ export class ItemsPageComponent implements OnInit {
     }
   }
 
-  toggleSort(column: keyof InventoryItem): void {
+  toggleSort(column: CatalogSortColumn): void {
     this.store.toggleSort(column);
   }
 
@@ -134,6 +136,7 @@ export class ItemsPageComponent implements OnInit {
 
   startEdit(item: InventoryItem): void {
     this.editingId.set(item.id);
+    this.editingVersion = item.version;
     this.editForm.patchValue({
       sku: item.sku,
       name: item.name,
@@ -160,7 +163,7 @@ export class ItemsPageComponent implements OnInit {
     }
 
     this.store
-      .updateItem(id, this.editForm.getRawValue())
+      .updateItem(id, { ...this.editForm.getRawValue(), version: this.editingVersion })
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe(() => {
         this.editingId.set(null);
