@@ -55,6 +55,20 @@ export class ItemsPageComponent implements OnInit {
     this.store.setSearchQuery(value);
   }
 
+  onStockFilter(value: string): void {
+    if (value === 'in' || value === 'low' || value === 'out' || value === 'all') {
+      this.store.setStockFilter(value);
+    }
+  }
+
+  onMinPrice(value: string): void {
+    this.store.setMinPrice(value);
+  }
+
+  onMaxPrice(value: string): void {
+    this.store.setMaxPrice(value);
+  }
+
   toggleSort(column: keyof InventoryItem): void {
     this.store.toggleSort(column);
   }

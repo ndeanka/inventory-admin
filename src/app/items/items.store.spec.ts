@@ -202,4 +202,24 @@ describe('ItemsStore', () => {
     expect(store.currentPage()).toBe(1);
     expect(store.pagedItems()[0]?.sku).toBe('NEW');
   });
+
+  it('filters by stock and price and returns to page one', () => {
+    store.loadItems();
+    http
+      .expectOne(base)
+      .flush([
+        item({ id: '1', sku: 'OUT', quantityOnHand: 0, unitPrice: 1 }),
+        item({ id: '2', sku: 'LOW', quantityOnHand: 2, unitPrice: 8 }),
+        item({ id: '3', sku: 'HIGH', quantityOnHand: 20, unitPrice: 8 }),
+      ]);
+
+    store.setPageSize(1);
+    store.setPage(2);
+    store.setStockFilter('low');
+    store.setMinPrice('5');
+
+    expect(store.currentPage()).toBe(1);
+    expect(store.filteredAndSortedItems().map((row) => row.sku)).toEqual(['LOW']);
+    expect(store.hasActiveFilters()).toBe(true);
+  });
 });

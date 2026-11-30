@@ -4,6 +4,7 @@ import { EMPTY, Observable, Subject } from 'rxjs';
 import { catchError, debounceTime, tap } from 'rxjs/operators';
 import { NotificationService } from '../core/services/notification.service';
 import { apiErrorMessage } from './api-error';
+import { filterItems, sortItems, StockFilter } from './item-filters';
 import { ItemApiService } from './item-api.service';
 import { CreateInventoryItem, InventoryItem, UpdateInventoryItem } from './item.model';
 
@@ -13,6 +14,9 @@ interface ItemsState {
   saving: boolean;
   error: string | null;
   searchQuery: string;
+  stockFilter: StockFilter;
+  minPrice: number | null;
+  maxPrice: number | null;
   sortColumn: keyof InventoryItem | null;
   sortDirection: 'asc' | 'desc';
   page: number;
@@ -30,6 +34,9 @@ export class ItemsStore {
     saving: false,
     error: null,
     searchQuery: '',
+    stockFilter: 'all',
+    minPrice: null,
+    maxPrice: null,
     sortColumn: null,
     sortDirection: 'asc',
     page: 1,
@@ -43,34 +50,29 @@ export class ItemsStore {
   readonly saving = computed(() => this.state().saving);
   readonly error = computed(() => this.state().error);
   readonly searchQuery = computed(() => this.state().searchQuery);
+  readonly stockFilter = computed(() => this.state().stockFilter);
+  readonly minPrice = computed(() => this.state().minPrice);
+  readonly maxPrice = computed(() => this.state().maxPrice);
   readonly sortColumn = computed(() => this.state().sortColumn);
   readonly sortDirection = computed(() => this.state().sortDirection);
   readonly pageSize = computed(() => this.state().pageSize);
 
+  readonly hasActiveFilters = computed(
+    () =>
+      this.searchQuery().trim().length > 0 ||
+      this.stockFilter() !== 'all' ||
+      this.minPrice() !== null ||
+      this.maxPrice() !== null
+  );
+
   readonly filteredAndSortedItems = computed(() => {
-    let result = this.items();
-    const query = this.searchQuery().toLowerCase();
-
-    if (query) {
-      result = result.filter(
-        (item) => item.sku.toLowerCase().includes(query) || item.name.toLowerCase().includes(query)
-      );
-    }
-
-    const column = this.sortColumn();
-    if (column) {
-      const direction = this.sortDirection();
-      result = [...result].sort((a, b) => {
-        const aVal = a[column];
-        const bVal = b[column];
-
-        if (aVal < bVal) return direction === 'asc' ? -1 : 1;
-        if (aVal > bVal) return direction === 'asc' ? 1 : -1;
-        return 0;
-      });
-    }
-
-    return result;
+    const filtered = filterItems(this.items(), {
+      query: this.searchQuery(),
+      stock: this.stockFilter(),
+      minPrice: this.minPrice(),
+      maxPrice: this.maxPrice(),
+    });
+    return sortItems(filtered, this.sortColumn(), this.sortDirection());
   });
 
   readonly totalCount = computed(() => this.filteredAndSortedItems().length);
@@ -93,6 +95,18 @@ export class ItemsStore {
 
   setSearchQuery(query: string): void {
     this.searchSubject.next(query);
+  }
+
+  setStockFilter(stock: StockFilter): void {
+    this.updateState({ stockFilter: stock, page: 1 });
+  }
+
+  setMinPrice(raw: string): void {
+    this.updateState({ minPrice: parsePriceBound(raw), page: 1 });
+  }
+
+  setMaxPrice(raw: string): void {
+    this.updateState({ maxPrice: parsePriceBound(raw), page: 1 });
   }
 
   setPage(page: number): void {
@@ -194,4 +208,16 @@ export class ItemsStore {
   clearError(): void {
     this.updateState({ error: null });
   }
+}
+
+function parsePriceBound(raw: string): number | null {
+  const trimmed = raw.trim();
+  if (!trimmed) {
+    return null;
+  }
+  const value = Number(trimmed);
+  if (!Number.isFinite(value) || value < 0) {
+    return null;
+  }
+  return value;
 }
