@@ -1,14 +1,14 @@
 <section class="page">
-  <header class="page__header">
+  <header class="page__bar">
     <div>
-      <p class="eyebrow">inventory-admin</p>
+      <p class="eyebrow">Inventory</p>
       <h1>Stock desk</h1>
-      <p class="lede">Angular UI against the public inventory-api showcase.</p>
     </div>
     <button type="button" class="ghost" (click)="reload()" [disabled]="store.loading()">
       Refresh
     </button>
   </header>
+  <p class="lede">Items on hand, with quantity and price.</p>
 
   @if (store.error()) {
     <p class="banner" role="alert">{{ store.error() }}</p>
@@ -18,7 +18,7 @@
     <form class="panel" [formGroup]="form" (ngSubmit)="submit()">
       <h2>Add item</h2>
       <app-item-form-fields [form]="form" />
-      <button type="submit" [disabled]="store.saving() || form.invalid">
+      <button type="submit" [disabled]="createDisabled()">
         {{ store.saving() ? 'Saving…' : 'Create' }}
       </button>
     </form>
@@ -203,7 +203,7 @@
                   } @else {
                     <td>{{ item.sku }}</td>
                     <td>{{ item.name }}</td>
-                    <td>{{ item.quantityOnHand }}</td>
+                    <td><app-stock-count [quantity]="item.quantityOnHand" /></td>
                     <td>{{ item.unitPrice | currency: 'USD' }}</td>
                     <td class="actions">
                       <button type="button" class="ghost" (click)="startEdit(item)">Edit</button>
@@ -246,7 +246,7 @@
         <h3>Confirm Delete</h3>
         <p>Are you sure you want to delete this item?</p>
         <div class="modal-actions">
-          <button type="button" (click)="deleteItem()">Delete</button>
+          <button type="button" class="danger" (click)="deleteItem()">Delete</button>
           <button type="button" class="ghost" (click)="cancelDelete()">Cancel</button>
         </div>
       </div>

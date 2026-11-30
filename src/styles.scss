@@ -1,7 +1,28 @@
-@import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&display=swap');
-
 :root {
   color-scheme: light;
+  --canvas: #f4f5f7;
+  --surface: #ffffff;
+  --text: #111827;
+  --muted: #6b7280;
+  --border: #e5e7eb;
+  --border-strong: #d1d5db;
+  --accent: #4f46e5;
+  --accent-strong: #4338ca;
+  --accent-soft: #eef2ff;
+  --danger: #dc2626;
+  --danger-strong: #b91c1c;
+  --ghost-hover: #f3f4f6;
+  --row: #f9fafb;
+  --tone-in: #047857;
+  --tone-in-bg: #ecfdf5;
+  --tone-low: #b45309;
+  --tone-low-bg: #fffbeb;
+  --tone-out: #b91c1c;
+  --tone-out-bg: #fef2f2;
+  --shadow: 0 1px 2px rgba(17, 24, 39, 0.06), 0 8px 24px rgba(17, 24, 39, 0.04);
+  --radius: 12px;
+  --radius-sm: 8px;
+  font-family: Inter, 'Segoe UI', sans-serif;
 }
 
 * {
@@ -11,11 +32,14 @@
 body {
   margin: 0;
   min-height: 100vh;
-  font-family: 'IBM Plex Sans', 'Segoe UI', sans-serif;
-  background:
-    radial-gradient(circle at top left, #e7efe8 0, transparent 40%),
-    linear-gradient(180deg, #fbf8f2 0%, #efe8dc 100%);
-  color: #1f2a2e;
+  font-family: inherit;
+  background: var(--canvas);
+  color: var(--text);
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
 }
 
 /* Matches CompactLayout: phones and narrow windows need 44px targets. */

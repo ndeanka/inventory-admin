@@ -1,5 +1,5 @@
 import { InventoryItem } from './item.model';
-import { asStockFilter, filterItems, sortItems } from './item-filters';
+import { asStockFilter, filterItems, sortItems, stockTone } from './item-filters';
 
 function item(overrides: Partial<InventoryItem>): InventoryItem {
   return {
@@ -24,6 +24,14 @@ describe('asStockFilter', () => {
   it('accepts the known stock filters and rejects anything else', () => {
     expect(asStockFilter('low')).toBe('low');
     expect(asStockFilter('plenty')).toBeNull();
+  });
+});
+
+describe('stockTone', () => {
+  it('marks empty, low, and healthy quantities', () => {
+    expect(stockTone(0)).toBe('out');
+    expect(stockTone(5)).toBe('low');
+    expect(stockTone(6)).toBe('in');
   });
 });
 

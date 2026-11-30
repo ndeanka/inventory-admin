@@ -2,37 +2,72 @@ label {
   display: grid;
   gap: 0.35rem;
   margin-bottom: 0.85rem;
-  font-size: 0.85rem;
+  font-size: 0.8125rem;
+  font-weight: 500;
+  color: var(--text);
 }
 
 input,
 select {
-  border: 1px solid #c9c0b0;
-  background: #fff;
-  padding: 0.55rem 0.65rem;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--text);
+  padding: 0.55rem 0.7rem;
   font: inherit;
+}
+
+input::placeholder {
+  color: var(--muted);
 }
 
 button {
-  border: 1px solid #1f2a2e;
-  background: #1f2a2e;
-  color: #f7f4ef;
+  border: 1px solid var(--accent);
+  border-radius: var(--radius-sm);
+  background: var(--accent);
+  color: #fff;
   padding: 0.55rem 0.9rem;
   font: inherit;
+  font-weight: 600;
   cursor: pointer;
 }
 
+button:hover:not(:disabled) {
+  background: var(--accent-strong);
+  border-color: var(--accent-strong);
+}
+
 button.ghost {
-  background: transparent;
-  color: #1f2a2e;
+  background: var(--surface);
+  color: var(--text);
+  border-color: var(--border-strong);
+}
+
+button.ghost:hover:not(:disabled) {
+  background: var(--ghost-hover);
+  border-color: var(--border-strong);
+}
+
+button.danger {
+  background: var(--danger);
+  border-color: var(--danger);
+  color: #fff;
+}
+
+button.danger:hover:not(:disabled) {
+  background: var(--danger-strong);
+  border-color: var(--danger-strong);
 }
 
 button:disabled {
-  opacity: 0.5;
+  background: var(--border);
+  border-color: var(--border);
+  color: var(--muted);
   cursor: not-allowed;
 }
 
 .field-error {
-  color: #6b2f1a;
+  color: var(--danger);
   font-size: 0.75rem;
+  font-weight: 500;
 }
