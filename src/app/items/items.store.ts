@@ -4,6 +4,7 @@ import { EMPTY, Observable, Subject } from 'rxjs';
 import { catchError, debounceTime, tap } from 'rxjs/operators';
 import { NotificationService } from '../core/services/notification.service';
 import { apiErrorMessage } from './api-error';
+import { CatalogQuery } from './catalog-query';
 import { filterItems, sortItems, StockFilter } from './item-filters';
 import { ItemApiService } from './item-api.service';
 import { CreateInventoryItem, InventoryItem, UpdateInventoryItem } from './item.model';
@@ -56,6 +57,7 @@ export class ItemsStore {
   readonly sortColumn = computed(() => this.state().sortColumn);
   readonly sortDirection = computed(() => this.state().sortDirection);
   readonly pageSize = computed(() => this.state().pageSize);
+  readonly page = computed(() => this.state().page);
 
   readonly hasActiveFilters = computed(
     () =>
@@ -95,6 +97,19 @@ export class ItemsStore {
 
   setSearchQuery(query: string): void {
     this.searchSubject.next(query);
+  }
+
+  applyQueryState(query: CatalogQuery): void {
+    this.updateState({
+      searchQuery: query.searchQuery,
+      stockFilter: query.stockFilter,
+      minPrice: query.minPrice,
+      maxPrice: query.maxPrice,
+      sortColumn: query.sortColumn,
+      sortDirection: query.sortDirection,
+      page: query.page,
+      pageSize: query.pageSize,
+    });
   }
 
   setStockFilter(stock: StockFilter): void {
@@ -137,6 +152,7 @@ export class ItemsStore {
     this.api.list().subscribe({
       next: (items) => {
         this.updateState({ items, loading: false });
+        this.clampPage();
       },
       error: () => {
         const message = 'Could not reach inventory-api. Is it running on :8080?';
@@ -194,6 +210,7 @@ export class ItemsStore {
           ...state,
           items: state.items.filter((item) => item.id !== id),
         }));
+        this.clampPage();
         this.notifications.success('Item deleted');
       }),
       catchError(() => {
@@ -207,6 +224,13 @@ export class ItemsStore {
 
   clearError(): void {
     this.updateState({ error: null });
+  }
+
+  private clampPage(): void {
+    const page = Math.min(Math.max(1, this.state().page), this.totalPages());
+    if (page !== this.state().page) {
+      this.updateState({ page });
+    }
   }
 }
 

@@ -47,6 +47,7 @@
         <input
           type="search"
           placeholder="Search by SKU or name..."
+          [value]="searchDraft()"
           (input)="onSearchInput($any($event.target).value)"
           aria-label="Search items"
         />
@@ -72,7 +73,8 @@
             min="0"
             step="0.01"
             aria-label="Minimum price"
-            (input)="onMinPrice($any($event.target).value)"
+            [value]="store.minPrice() ?? ''"
+            (change)="onMinPrice($any($event.target).value)"
           />
         </label>
         <label>
@@ -82,7 +84,8 @@
             min="0"
             step="0.01"
             aria-label="Maximum price"
-            (input)="onMaxPrice($any($event.target).value)"
+            [value]="store.maxPrice() ?? ''"
+            (change)="onMaxPrice($any($event.target).value)"
           />
         </label>
       </div>

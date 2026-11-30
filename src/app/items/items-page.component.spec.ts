@@ -1,28 +1,48 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { ActivatedRoute, convertToParamMap, ParamMap, Router } from '@angular/router';
 import { InventoryItem } from './item.model';
 import { ItemsPageComponent } from './items-page.component';
 
 describe('ItemsPageComponent', () => {
-  let fixture: ComponentFixture<ItemsPageComponent>;
+  let fixture!: ComponentFixture<ItemsPageComponent>;
   let http: HttpTestingController;
+  let query: Record<string, string> = {};
 
   beforeEach(async () => {
+    query = {};
     await TestBed.configureTestingModule({
       imports: [ItemsPageComponent],
-      providers: [provideHttpClient(), provideHttpClientTesting()],
+      providers: [
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        {
+          provide: ActivatedRoute,
+          useFactory: (): { snapshot: { queryParamMap: ParamMap } } => ({
+            snapshot: { queryParamMap: convertToParamMap(query) },
+          }),
+        },
+        {
+          provide: Router,
+          useValue: { navigate: (): Promise<boolean> => Promise.resolve(true) },
+        },
+      ],
     }).compileComponents();
 
-    fixture = TestBed.createComponent(ItemsPageComponent);
     http = TestBed.inject(HttpTestingController);
   });
+
+  function create(): void {
+    fixture = TestBed.createComponent(ItemsPageComponent);
+  }
 
   afterEach(() => {
     http.verify();
   });
 
   it('loads the catalog when the page starts', () => {
+    create();
     fixture.detectChanges();
     const request = http.expectOne('http://localhost:8080/api/v1/items');
     request.flush([]);
@@ -33,6 +53,7 @@ describe('ItemsPageComponent', () => {
   });
 
   it('does not create an item when the form is empty', () => {
+    create();
     fixture.detectChanges();
     http.expectOne('http://localhost:8080/api/v1/items').flush([]);
 
@@ -42,6 +63,7 @@ describe('ItemsPageComponent', () => {
   });
 
   it('keeps entered values when create fails', () => {
+    create();
     fixture.detectChanges();
     http.expectOne('http://localhost:8080/api/v1/items').flush([]);
 
@@ -61,7 +83,24 @@ describe('ItemsPageComponent', () => {
     expect(fixture.componentInstance.store.error()).toBe('SKU already exists');
   });
 
+  it('restores the catalog from the URL', () => {
+    query = { q: 'bolt', stock: 'low', page: '2', size: '5', min: '1', max: '9' };
+    create();
+
+    expect(fixture.componentInstance.store.searchQuery()).toBe('bolt');
+    expect(fixture.componentInstance.store.stockFilter()).toBe('low');
+    expect(fixture.componentInstance.store.page()).toBe(2);
+    expect(fixture.componentInstance.store.pageSize()).toBe(5);
+    expect(fixture.componentInstance.store.minPrice()).toBe(1);
+    expect(fixture.componentInstance.store.maxPrice()).toBe(9);
+    expect(fixture.componentInstance.searchDraft()).toBe('bolt');
+
+    fixture.detectChanges();
+    http.expectOne('http://localhost:8080/api/v1/items').flush([]);
+  });
+
   it('shows the next page of the catalog', () => {
+    create();
     fixture.detectChanges();
     http
       .expectOne('http://localhost:8080/api/v1/items')
