@@ -11,6 +11,18 @@ export function asStockFilter(value: string): StockFilter | null {
 /** Quantity above zero and at or below this count is low stock. */
 export const LOW_STOCK_MAX = 5;
 
+export type StockTone = 'out' | 'low' | 'in';
+
+export function stockTone(quantity: number): StockTone {
+  if (quantity <= 0) {
+    return 'out';
+  }
+  if (quantity <= LOW_STOCK_MAX) {
+    return 'low';
+  }
+  return 'in';
+}
+
 export interface ItemFilterCriteria {
   query: string;
   stock: StockFilter;

@@ -33,9 +33,11 @@ import { ChangeDetectionStrategy, Component, EventEmitter, Input, Output } from 
         margin-top: 1rem;
       }
 
-      .summary {
+      .summary,
+      span {
         margin: 0;
-        color: #667780;
+        color: var(--muted);
+        font-variant-numeric: tabular-nums;
       }
 
       label {
@@ -43,23 +45,25 @@ import { ChangeDetectionStrategy, Component, EventEmitter, Input, Output } from 
         align-items: center;
         gap: 0.4rem;
         margin: 0;
-        font-size: 0.85rem;
+        font-size: 0.8125rem;
+        font-weight: 500;
+        color: var(--muted);
       }
 
-      select {
-        border: 1px solid #c9c0b0;
-        background: #fff;
-        padding: 0.35rem 0.45rem;
-        font: inherit;
-      }
-
+      select,
       button {
-        border: 1px solid #1f2a2e;
-        background: transparent;
-        color: #1f2a2e;
-        padding: 0.35rem 0.6rem;
+        border: 1px solid var(--border-strong);
+        border-radius: var(--radius-sm);
+        background: var(--surface);
+        color: var(--text);
+        padding: 0.4rem 0.65rem;
         font: inherit;
+        font-weight: 600;
         cursor: pointer;
+      }
+
+      button:hover:not(:disabled) {
+        background: var(--ghost-hover);
       }
 
       button:disabled {

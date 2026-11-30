@@ -8,7 +8,7 @@ import {
   OnInit,
   signal,
 } from '@angular/core';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule } from '@angular/forms';
 import { CompactLayout } from '../core/layout/compact-layout';
 import { NotificationService } from '../core/services/notification.service';
@@ -23,6 +23,7 @@ import { blankItem, buildItemForm } from './item-form';
 import { ItemFormFieldsComponent } from './item-form-fields.component';
 import { InventoryItem } from './item.model';
 import { ItemsStore } from './items.store';
+import { StockCountComponent } from './stock-count.component';
 import { formatSortChoice, parseSortChoice, SORT_OPTIONS } from './sort-choice';
 
 @Component({
@@ -36,6 +37,7 @@ import { formatSortChoice, parseSortChoice, SORT_OPTIONS } from './sort-choice';
     PaginationComponent,
     ItemFormFieldsComponent,
     ItemCardComponent,
+    StockCountComponent,
   ],
   templateUrl: './items-page.component.html',
   styleUrl: './items-page.component.scss',
@@ -60,6 +62,11 @@ export class ItemsPageComponent implements OnInit {
 
   readonly form = buildItemForm(inject(FormBuilder));
   readonly editForm = buildItemForm(inject(FormBuilder));
+  private readonly formStatus = toSignal(this.form.events, { initialValue: null });
+  readonly createDisabled = computed(() => {
+    this.formStatus();
+    return this.store.saving() || this.form.invalid;
+  });
 
   constructor() {
     this.searchDraft.set(this.urlSync.connect());
